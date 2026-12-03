@@ -7,8 +7,8 @@ import type { SceneDefinition, SceneId } from './types';
  * single path (descend from the sky, along a hall, out into daylight, into a library, up through the clouds), and
  * `transition` shapes the camera flight from one into the next.
  *
- * Copy sits on the left of every chapter, so compositions weight to the right. Projects is an ivory chapter with
- * dark text, so Expeditions is the one bright, sunlit environment.
+ * Compositions keep their focal point away from each chapter's copy (left in most chapters, right in About).
+ * Projects is an ivory chapter with dark text, so Expeditions is the one bright, sunlit environment.
  *
  * `progress` ranges are fallbacks only: at runtime each scene's range is measured from its `sectionId` element
  * (see measureSceneRange).
@@ -21,7 +21,7 @@ export const SCENES = [
     sectionId: 'home',
     progress: { start: 0, end: 0.16 },
     origin: [0, 0, 0],
-    transition: { through: [0, -58, -40], haze: 0.045, hazeColor: '#9aabb6' },
+    transition: { through: [0, -58, -40], haze: 0.03, hazeColor: '#9aabb6' },
     camera: {
       enter: { position: [0, 5.5, 22], target: [0, 2, 0], fov: 42 },
       exit: { position: [0, 4, 13], target: [0, 2.5, -4], fov: 38 },
@@ -43,8 +43,8 @@ export const SCENES = [
     origin: [0, -60, -200],
     transition: { through: [1, -55.5, -300], haze: 0.06, hazeColor: '#050608' },
     camera: {
-      enter: { position: [0, 3.5, 15], target: [1.5, 3.5, -8], fov: 40 },
-      exit: { position: [1.5, 4.5, 6], target: [2, 4.5, -14], fov: 38 },
+      enter: { position: [0, 3.5, 15], target: [1, 3.5, -8], fov: 40 },
+      exit: { position: [0, 4.5, 10], target: [0.5, 5, -10], fov: 38 },
     },
     palette: {
       background: '#211D19',

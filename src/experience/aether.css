@@ -14,12 +14,14 @@
   max-width: none;
 }
 
-/* Keeps the left-hand chapter copy readable over the world; its colour follows the environment (set by the renderer). */
+/* Keeps the chapter copy readable over the world. Colour and the side it sits on follow the environment (set by the renderer). */
 .aether-world__scrim {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(90deg, var(--aether-scrim, transparent) 0%, var(--aether-scrim, transparent) 18%, transparent 60%);
+  background:
+    linear-gradient(90deg, var(--aether-scrim-left, transparent) 0%, var(--aether-scrim-left, transparent) 16%, transparent 58%),
+    linear-gradient(270deg, var(--aether-scrim-right, transparent) 0%, var(--aether-scrim-right, transparent) 16%, transparent 58%);
 }
 
 .aether-world__grain {

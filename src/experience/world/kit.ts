@@ -25,8 +25,8 @@ export interface Look {
   rimPos: Vec3;
   rimDistance: number;
   exposure: number;
-  /** RGBA of the soft wash behind the left-hand HTML copy, keeping it readable over the scene. */
-  scrim: readonly [r: number, g: number, b: number, a: number];
+  /** Soft wash behind the chapter copy, keeping it readable: RGB, then its opacity on the left and right edges. */
+  scrim: readonly [r: number, g: number, b: number, left: number, right: number];
 }
 
 export interface Environment {
@@ -314,7 +314,7 @@ export class LookState {
   rimPos = new THREE.Vector3();
   rimDistance = 0;
   exposure = 1;
-  scrim: [number, number, number, number] = [0, 0, 0, 0];
+  scrim: [number, number, number, number, number] = [0, 0, 0, 0, 0];
 
   static from(look: Look, origin: Vec3) {
     const state = new LookState();
@@ -364,7 +364,7 @@ export class LookState {
     this.rimPos.lerpVectors(a.rimPos, b.rimPos, t);
     this.rimDistance = mix(a.rimDistance, b.rimDistance);
     this.exposure = mix(a.exposure, b.exposure);
-    for (let i = 0; i < 4; i += 1) this.scrim[i] = mix(a.scrim[i], b.scrim[i]);
+    for (let i = 0; i < 5; i += 1) this.scrim[i] = mix(a.scrim[i], b.scrim[i]);
     return this;
   }
 }

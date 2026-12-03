@@ -1,8 +1,10 @@
 import type { SceneId } from '../types';
 import { createAwakening } from './awakening';
+import { createIdentity } from './identity';
 import type { EnvironmentFactory } from './kit';
 
 /** Built environments. A scene without one fades the canvas out, so its chapter keeps the original artwork. */
 export const ENVIRONMENTS: Partial<Record<SceneId, EnvironmentFactory>> = {
   awakening: createAwakening,
+  identity: createIdentity,
 };

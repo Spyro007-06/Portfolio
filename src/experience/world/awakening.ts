@@ -22,7 +22,7 @@ const look: Look = {
   rimPos: [10, 5, -14],
   rimDistance: 52,
   exposure: 1.12,
-  scrim: [10, 18, 24, 0.5],
+  scrim: [10, 18, 24, 0.5, 0],
 };
 
 function makeMountainGeometry(seed: number, width: number, depth: number) {

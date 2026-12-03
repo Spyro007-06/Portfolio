@@ -269,11 +269,13 @@ export function AetherCanvas() {
         rim.distance = blended.rimDistance;
         renderer.toneMappingExposure = blended.exposure;
 
-        const [r, g, b, alpha] = blended.scrim;
-        const nextScrim = `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${alpha.toFixed(3)})`;
+        const [r, g, b, left, right] = blended.scrim;
+        const rgb = `${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}`;
+        const nextScrim = `${rgb}|${left.toFixed(3)}|${right.toFixed(3)}`;
         if (nextScrim !== scrim) {
           scrim = nextScrim;
-          wrapper.style.setProperty('--aether-scrim', scrim);
+          wrapper.style.setProperty('--aether-scrim-left', `rgba(${rgb}, ${left.toFixed(3)})`);
+          wrapper.style.setProperty('--aether-scrim-right', `rgba(${rgb}, ${right.toFixed(3)})`);
         }
 
         // Only the environments on screen are drawn and animated.
