@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://tharunblportfolio.netlify.app/sitemap.xml

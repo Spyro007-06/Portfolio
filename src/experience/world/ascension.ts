@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  getGlowTexture, glowSprite, instanced, scaled, seeded,
+  cloudSea, getGlowTexture, glowSprite, instanced, rockIsland, scaled, seeded,
   type EnvironmentFactory, type Look, type Placement,
 } from './kit';
 
@@ -36,48 +36,14 @@ const look: Look = {
 
 const GATE = new THREE.Vector3(24, 31, -78);
 
-/** A floating island: a noisy rock with a flattened, paler top and a tapering underside. */
-function islandGeometry(seed: number) {
-  const random = seeded(seed);
-  const geometry = new THREE.IcosahedronGeometry(1, 3);
-  const position = geometry.attributes.position as THREE.BufferAttribute;
-  const colors: number[] = [];
-  const top = new THREE.Color('#bdb5cf');
-  const rock = new THREE.Color('#3a3550');
-  const phase = random() * 10;
-  for (let i = 0; i < position.count; i += 1) {
-    const x = position.getX(i);
-    let y = position.getY(i);
-    const z = position.getZ(i);
-    const noise = Math.sin(x * 5 + phase) * 0.08 + Math.cos(z * 4.3 - phase) * 0.07 + Math.sin((x + z) * 9) * 0.03;
-    const isTop = y > 0.18;
-    // Below the waist the rock narrows into an inverted spire.
-    const taper = y < 0 ? 1 + y * 0.6 : 1;
-    y = isTop ? 0.18 + noise * 0.15 : y * (y < 0 ? 2.6 : 1) + noise;
-    position.setXYZ(i, x * taper * (1 + noise), y, z * taper * (1 + noise));
-    const color = isTop ? top : rock;
-    colors.push(color.r, color.g, color.b);
-  }
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
 export const createAscension: EnvironmentFactory = ({ quality }) => {
   const group = new THREE.Group();
   const random = seeded(9001);
 
-  // The sea of cloud.
-  const puffs = scaled(150, quality);
-  const clouds = instanced(
-    new THREE.SphereGeometry(1, 12, 9),
-    new THREE.MeshStandardMaterial({ color: '#9a92c4', roughness: 1, transparent: true, opacity: 0.2, depthWrite: false }),
-    Array.from({ length: puffs }, () => ({
-      position: [(random() - 0.5) * 240, (random() - 0.5) * 3 - 1, 30 - random() * 230] as const,
-      scale: [8 + random() * 12, 1.8 + random() * 2.4, 6 + random() * 8] as const,
-    })),
-  );
-  group.add(clouds);
+  // The sea of cloud, lit violet from the dawn behind the gate.
+  const clouds = cloudSea({ size: 760, scale: 0.03, lit: '#b9acdc', shade: '#231f3d', opacity: 0.9, sun: [0.35, -1], cover: 0.3 });
+  clouds.mesh.position.y = -1.5;
+  group.add(clouds.mesh);
 
   // The island stair, each island crowned with columns.
   const islands = new THREE.Group();
@@ -93,11 +59,11 @@ export const createAscension: EnvironmentFactory = ({ quality }) => {
     if (i % 2 === 0 || i === 7) {
       for (let c = 0; c < 6; c += 1) {
         const angle = (c / 6) * Math.PI * 2;
-        columns.push({ position: [x + Math.cos(angle) * size * 0.5, y + size * 0.16 + 0.9, z + Math.sin(angle) * size * 0.5], scale: [1, 1, 1] });
+        columns.push({ position: [x + Math.cos(angle) * size * 0.5, y + 0.9, z + Math.sin(angle) * size * 0.5], scale: [1, 1, 1] });
       }
     }
   }
-  islands.add(instanced(islandGeometry(42), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, flatShading: true }), islandPlacements));
+  islands.add(instanced(rockIsland(42, { top: '#bdb5cf', rock: '#4a4466', deep: '#1d1a2e' }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, flatShading: true }), islandPlacements));
   islands.add(instanced(
     new THREE.CylinderGeometry(0.11, 0.14, 1.8, 10),
     new THREE.MeshStandardMaterial({ color: '#e8dfcc', roughness: 0.6, emissive: '#3a2a10', emissiveIntensity: 0.2 }),
@@ -172,7 +138,7 @@ export const createAscension: EnvironmentFactory = ({ quality }) => {
     new THREE.SphereGeometry(5, 48, 24),
     new THREE.MeshBasicMaterial({ color: '#d9d4ea', fog: false }),
   );
-  moon.position.set(-30, 92, -230);
+  moon.position.set(40, 110, -260);
   group.add(moon);
 
   const starCount = scaled(1400, quality);
@@ -230,7 +196,7 @@ export const createAscension: EnvironmentFactory = ({ quality }) => {
       aurora.uniforms.uTime.value = seconds;
       arcs.rotation.z = seconds * 0.06;
       islands.position.y = Math.sin(seconds * 0.3) * 0.35;
-      clouds.position.x = Math.sin(seconds * 0.03) * 4;
+      clouds.uniforms.uTime.value = seconds;
       // The portal opens a little wider as the camera climbs towards it.
       dawnGlow.material.opacity = 0.1 + local * 0.1;
       stars.rotation.y = seconds * 0.004;
