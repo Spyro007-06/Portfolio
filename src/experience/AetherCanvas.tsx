@@ -10,7 +10,6 @@ type WorldRefs = {
   island: THREE.Group;
   clouds: THREE.Group;
   stars: THREE.Points;
-  camera: THREE.PerspectiveCamera;
 };
 
 function makeMountainGeometry(seed: number, width: number, depth: number) {
@@ -188,7 +187,7 @@ function createAwakeningWorld(scene: THREE.Scene): WorldRefs {
   }));
   scene.add(stars);
 
-  return { island, clouds, stars, camera: new THREE.PerspectiveCamera(42, 1, 0.1, 180) };
+  return { island, clouds, stars };
 }
 
 export function AetherCanvas() {
@@ -284,6 +283,8 @@ export function AetherCanvas() {
         world.island.position.y = 1.15 + Math.sin(performance.now() * 0.00035) * 0.12;
         world.clouds.position.x = Math.sin(performance.now() * 0.000045) * 1.4;
         world.stars.rotation.y = drift * 0.035;
+        const fadeAfterAwakening = smoothstep((currentProgress - awakening.progress.end) / 0.055);
+        canvas.style.opacity = String(1 - fadeAfterAwakening);
         renderer.render(scene, camera);
       };
       render();
@@ -302,7 +303,7 @@ export function AetherCanvas() {
         });
       };
     } catch (error) {
-      canvas.dataset.failed = 'true';
+      canvas.parentElement?.setAttribute('data-failed', 'true');
       if (import.meta.env.DEV) console.warn('AETHER WebGL renderer unavailable; keeping the original scene artwork.', error);
       return;
     }
