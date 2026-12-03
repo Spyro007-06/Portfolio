@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { gsap, ScrollTrigger } from '../lib/motion';
+import { ScrollTrigger } from '../lib/motion';
 import { SCENE_BY_ID } from './sceneConfig';
 import { getSceneProgress, lerp, smoothstep } from './progress';
 import { getInitialQualityProfile } from './quality';
