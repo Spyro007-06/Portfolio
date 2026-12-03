@@ -213,8 +213,6 @@ export function AetherCanvas() {
         alpha: false,
         powerPreference: 'high-performance',
       });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality.maxDpr));
-      renderer.setSize(window.innerWidth, window.innerHeight, false);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.12;
@@ -238,14 +236,24 @@ export function AetherCanvas() {
       scene.add(rim);
 
       const world = createAwakeningWorld(scene);
+      // Size from the canvas's own box: innerWidth includes the scrollbar and stretched the image horizontally.
       const resize = () => {
-        const width = window.innerWidth;
-        const height = window.innerHeight;
+        const width = canvas.clientWidth || window.innerWidth;
+        const height = canvas.clientHeight || window.innerHeight;
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality.maxDpr));
         renderer.setSize(width, height, false);
       };
+      resize();
       window.addEventListener('resize', resize, { passive: true });
+
+      // A lost context (GPU reset, driver crash) would leave a blank opaque layer over the original artwork.
+      const onContextLost = () => {
+        window.cancelAnimationFrame(frame);
+        canvas.parentElement?.setAttribute('data-failed', 'true');
+      };
+      canvas.addEventListener('webglcontextlost', onContextLost);
 
       let targetProgress = 0;
       let currentProgress = 0;
@@ -258,9 +266,24 @@ export function AetherCanvas() {
       });
 
       let frame = 0;
-      const render = () => {
+      let lastTime = performance.now();
+      let opacity = -1;
+      const render = (time = performance.now()) => {
         frame = window.requestAnimationFrame(render);
-        currentProgress += (targetProgress - currentProgress) * 0.055;
+        // Same easing at 60, 120 or 144 Hz: 0.055 per 60 Hz frame, scaled by real elapsed time (capped after a stall).
+        const frames = Math.min((time - lastTime) / (1000 / 60), 4);
+        lastTime = time;
+        currentProgress += (targetProgress - currentProgress) * (1 - Math.pow(1 - 0.055, frames));
+
+        const fadeAfterAwakening = smoothstep((currentProgress - awakening.progress.end) / 0.055);
+        const nextOpacity = 1 - fadeAfterAwakening;
+        if (nextOpacity !== opacity) {
+          opacity = nextOpacity;
+          canvas.style.opacity = String(opacity);
+        }
+        // Fully faded out: skip the GPU work for the rest of the page.
+        if (opacity === 0) return;
+
         const local = smoothstep(getSceneProgress(currentProgress, awakening));
         const drift = smoothstep(currentProgress);
         const enter = awakening.camera.enter;
@@ -280,11 +303,9 @@ export function AetherCanvas() {
         );
 
         world.island.rotation.y = Math.sin(drift * Math.PI) * 0.09;
-        world.island.position.y = 1.15 + Math.sin(performance.now() * 0.00035) * 0.12;
-        world.clouds.position.x = Math.sin(performance.now() * 0.000045) * 1.4;
+        world.island.position.y = 1.15 + Math.sin(time * 0.00035) * 0.12;
+        world.clouds.position.x = Math.sin(time * 0.000045) * 1.4;
         world.stars.rotation.y = drift * 0.035;
-        const fadeAfterAwakening = smoothstep((currentProgress - awakening.progress.end) / 0.055);
-        canvas.style.opacity = String(1 - fadeAfterAwakening);
         renderer.render(scene, camera);
       };
       render();
@@ -292,6 +313,7 @@ export function AetherCanvas() {
       return () => {
         window.cancelAnimationFrame(frame);
         window.removeEventListener('resize', resize);
+        canvas.removeEventListener('webglcontextlost', onContextLost);
         trigger.kill();
         renderer.dispose();
         scene.traverse((object) => {
