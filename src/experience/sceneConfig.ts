@@ -103,7 +103,7 @@ export const SCENES = [
     origin: [5, -20, -880],
     transition: { through: [5, 55, -878], haze: 0.05, hazeColor: '#c3cbe0' },
     camera: {
-      enter: { position: [0, 4, 12], target: [0, 7, -6], fov: 44 },
+      enter: { position: [0, 4, 10], target: [0, 7, -6], fov: 44 },
       exit: { position: [0, 18, 2], target: [0, 34, -6], fov: 40 },
     },
     palette: {
