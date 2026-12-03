@@ -1,0 +1,336 @@
+.work {
+  overflow: clip;
+}
+
+.work__intro-grid {
+  row-gap: 32px;
+  align-items: end;
+}
+
+.work__title {
+  grid-column: 1 / span 7;
+  font-size: var(--step-5);
+  letter-spacing: -0.05em;
+}
+
+.work__title em {
+  letter-spacing: -0.02em;
+}
+
+.work__intro {
+  grid-column: 9 / span 4;
+}
+
+.work__all {
+  display: inline-block;
+  margin-top: 18px;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: var(--step--1);
+  background-size: 100% 1px;
+}
+
+.work__all:hover,
+.work__all:focus-visible {
+  color: var(--accent);
+}
+
+.work__list {
+  display: grid;
+  gap: clamp(120px, 17vw, 260px);
+  margin-top: clamp(96px, 12vw, 180px);
+}
+
+.project__grid {
+  row-gap: 36px;
+  align-items: start;
+}
+
+/* ---------- the plate ---------- */
+
+.project__plate {
+  position: relative;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--graphite);
+  transition: outline-color var(--dur-2) var(--ease-out);
+  outline: 2px solid transparent;
+  outline-offset: 8px;
+}
+
+.project__plate > a {
+  display: block;
+  height: 100%;
+}
+
+.plate-move {
+  position: relative;
+  height: 100%;
+  will-change: transform;
+}
+
+.plate-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.plate-svg .pt {
+  font-family: var(--font-display);
+}
+
+.plate-svg .ps {
+  font-family: var(--font-serif);
+  font-style: italic;
+}
+
+.plate-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.22;
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+
+.project:has(.project__cta:focus-visible) .project__plate {
+  outline-color: var(--coral);
+}
+
+/* ---------- the text ---------- */
+
+.project__text {
+  display: grid;
+  gap: 28px;
+  align-content: start;
+}
+
+.project__index {
+  display: block;
+  font-family: var(--font-display);
+  font-size: var(--step-4);
+  font-weight: 400;
+  letter-spacing: -0.05em;
+  line-height: 0.8;
+  color: var(--accent);
+  margin-bottom: 26px;
+}
+
+.project__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-bottom: 14px;
+}
+
+.project__title {
+  font-size: var(--step-3);
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.project__kicker {
+  margin-top: 10px;
+  font-size: var(--step-2);
+  line-height: 1.1;
+  color: var(--fg-2);
+}
+
+.project__facts {
+  display: grid;
+  gap: 22px;
+}
+
+.project__facts dt {
+  margin-bottom: 10px;
+}
+
+.flow {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 4px;
+  font-family: var(--font-display);
+  font-size: var(--step--1);
+  font-weight: 500;
+}
+
+.flow li + li::before {
+  content: '→';
+  margin: 0 10px;
+  color: var(--accent);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.project__stack {
+  font-family: var(--font-display);
+  font-size: var(--step--1);
+  line-height: 1.6;
+}
+
+.project__cta,
+.project__note {
+  margin-top: 28px;
+}
+
+.project__note {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--step--1);
+  color: var(--mute);
+}
+
+.project__note .icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------- six compositions (desktop) ---------- */
+
+@media (min-width: 1024px) {
+  /* 01 — split: a large paper plate, the story set low beside it. */
+  .project--finance .project__plate {
+    grid-column: 1 / span 7;
+    aspect-ratio: 800 / 680;
+  }
+
+  .project--finance .project__text {
+    grid-column: 9 / span 4;
+    align-self: end;
+  }
+
+  /* 02 — panorama: the full pipeline across the page, the text in three columns beneath. */
+  .project--voice .project__plate {
+    grid-column: 1 / -1;
+    aspect-ratio: 1050 / 450;
+  }
+
+  .project--voice .project__text {
+    grid-column: 1 / -1;
+    grid-template-columns: 5fr 4fr 3fr;
+    column-gap: var(--gutter);
+  }
+
+  /* 03 — portrait: the card on the right, the title given room on the left. */
+  .project--goa .project__plate {
+    grid-column: 7 / span 6;
+    grid-row: 1;
+    aspect-ratio: 640 / 800;
+  }
+
+  .project--goa .project__text {
+    grid-column: 1 / span 5;
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .project--goa .project__title {
+    font-size: var(--step-4);
+  }
+
+  /* 04 — triptych: name, record, details. */
+  .project--music .project__text {
+    display: contents;
+  }
+
+  .project--music .project__head {
+    grid-column: 1 / span 3;
+    grid-row: 1;
+  }
+
+  .project--music .project__plate {
+    grid-column: 4 / span 6;
+    grid-row: 1 / span 2;
+    aspect-ratio: 1;
+  }
+
+  .project--music .project__desc {
+    grid-column: 10 / span 3;
+    grid-row: 1;
+  }
+
+  .project--music .project__aside {
+    grid-column: 10 / span 3;
+    grid-row: 2;
+    align-self: end;
+  }
+
+  .project--music .project__head,
+  .project--music .project__desc {
+    padding-top: 6px;
+  }
+
+  /* 05 — offset: the text rides high on the left, the plate drops in from the right. */
+  .project--placement .project__plate {
+    grid-column: 5 / span 8;
+    grid-row: 1;
+    aspect-ratio: 800 / 500;
+    margin-top: clamp(60px, 8vw, 140px);
+  }
+
+  .project--placement .project__text {
+    grid-column: 1 / span 4;
+    grid-row: 1;
+  }
+
+  /* 06 — overlap: a wide contour map, the text set on an ink panel over its corner. */
+  .project--agri .project__plate {
+    grid-column: 3 / -1;
+    grid-row: 1;
+    aspect-ratio: 880 / 400;
+  }
+
+  .project--agri .project__text {
+    position: relative;
+    grid-column: 1 / span 5;
+    grid-row: 2;
+    margin-top: calc(-1 * clamp(80px, 11vw, 180px));
+    padding: clamp(28px, 3vw, 44px) clamp(28px, 3vw, 44px) 0 0;
+    background: var(--bg);
+  }
+}
+
+@media (max-width: 1023.98px) {
+  .work__title,
+  .work__intro,
+  .project__plate,
+  .project__text {
+    grid-column: 1 / -1;
+  }
+
+  .project--finance .project__plate {
+    aspect-ratio: 800 / 680;
+  }
+
+  .project--goa .project__plate {
+    aspect-ratio: 640 / 800;
+    max-height: 80vh;
+    width: min(100%, 64vh);
+  }
+
+  .project--music .project__plate {
+    aspect-ratio: 1;
+  }
+
+  .project--placement .project__plate {
+    aspect-ratio: 800 / 500;
+  }
+
+  /* Panoramas bleed to the screen edges on narrow screens, so their detail stays legible. */
+  .project--voice .project__plate,
+  .project--agri .project__plate {
+    margin-inline: calc(-1 * var(--margin));
+    border-radius: 0;
+  }
+
+  .project--voice .project__plate {
+    aspect-ratio: 1050 / 450;
+  }
+
+  .project--agri .project__plate {
+    aspect-ratio: 880 / 400;
+  }
+}

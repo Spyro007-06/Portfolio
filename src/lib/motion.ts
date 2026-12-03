@@ -1,32 +1,32 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { SplitText } from 'gsap/SplitText';
 import { useGSAP } from '@gsap/react';
 import Lenis from 'lenis';
 
-gsap.registerPlugin(ScrollTrigger, useGSAP);
+gsap.registerPlugin(ScrollTrigger, SplitText, useGSAP);
 
-/** Full cinematic mode: pinned scenes, fixed environment layers, scrubbed camera moves. Desktop, and phones in a
- *  portrait-composed version (see PORTRAIT). Must match the CSS media blocks in styles/base.css and the scenes. */
-export const CINEMATIC =
-  '(min-width: 1024px) and (prefers-reduced-motion: no-preference), (max-width: 767.98px) and (prefers-reduced-motion: no-preference)';
-/** The phone half of CINEMATIC: same film, re-composed for a tall screen. */
-export const PORTRAIT = '(max-width: 767.98px) and (prefers-reduced-motion: no-preference)';
-/** Tablets that still allow motion get light, scroll-revealed animation. */
-export const LIGHT = '(min-width: 768px) and (max-width: 1023.98px) and (prefers-reduced-motion: no-preference)';
+/** Every reveal, scrub and smooth-scroll lives behind this query; without it the page is static and complete. */
+export const MOTION = '(prefers-reduced-motion: no-preference)';
+/** Cursor and magnetic targets: a real mouse or trackpad only, never touch. */
+export const FINE_POINTER = '(hover: hover) and (pointer: fine)';
+export const DESKTOP = '(min-width: 1024px)';
+/** Phones and portrait tablets: copy and image stack, so there is no fixed 3D stage (mirrored in the CSS). */
+export const STACKED = '(max-width: 767.98px), (max-aspect-ratio: 23/20)';
 
 export const prefersReducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let lenis: Lenis | null = null;
 
-/** Smooth wheel scrolling, driven by GSAP's ticker so ScrollTrigger and Lenis share one clock. */
+/** Smooth wheel scrolling on GSAP's ticker, so Lenis and ScrollTrigger share one clock. Touch keeps native scrolling. */
 export function startSmoothScroll() {
   if (prefersReducedMotion()) return () => {};
-  lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.9 });
+  lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 0.95 });
   lenis.on('scroll', ScrollTrigger.update);
-  if (import.meta.env.DEV) Object.assign(window, { __lenis: lenis, __st: ScrollTrigger });
   const tick = (time: number) => lenis?.raf(time * 1000);
   gsap.ticker.add(tick);
   gsap.ticker.lagSmoothing(0);
+  if (import.meta.env.DEV) Object.assign(window, { __lenis: lenis, __st: ScrollTrigger });
   return () => {
     gsap.ticker.remove(tick);
     lenis?.destroy();
@@ -34,54 +34,93 @@ export function startSmoothScroll() {
   };
 }
 
-/** Scroll to a page position (px). */
-export function scrollToY(y: number) {
-  if (lenis) lenis.scrollTo(y, { duration: 1.8 });
-  else window.scrollTo({ top: y, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+export function lockScroll(locked: boolean) {
+  if (locked) lenis?.stop();
+  else lenis?.start();
 }
 
-/** Scroll to a chapter and hand keyboard focus to it. */
+/** Scroll to a section and give it keyboard focus, so in-page links behave like real navigation. */
 export function scrollToId(id: string) {
   const el = document.getElementById(id);
-  if (!el) return;
-  scrollToY(id === 'home' ? 0 : el.getBoundingClientRect().top + window.scrollY);
-  el.setAttribute('tabindex', '-1');
+  if (!el) return false;
+  const top = id === 'top' ? 0 : el.getBoundingClientRect().top + window.scrollY;
+  if (lenis) lenis.scrollTo(top, { duration: 1.4, easing: (t) => 1 - Math.pow(1 - t, 4) });
+  else window.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
   el.focus({ preventScroll: true });
-  history.replaceState(null, '', `#${id}`);
+  history.replaceState(null, '', id === 'top' ? location.pathname : `#${id}`);
+  return true;
 }
 
-/** A scene's fixed environment is only painted while some part of its section is on screen. */
-export function liveWhileOnScreen(section: Element, env: Element) {
-  // An empty timeline, not ScrollTrigger.create(): create() refreshes on the spot, which wipes the scroll position GSAP
-  // saved before a breakpoint change (e.g. rotating a tablet), so the page jumped to the top and scrubs fell out of sync.
-  return gsap.timeline({ scrollTrigger: { trigger: section, start: 'top bottom', end: 'bottom top', toggleClass: { targets: env, className: 'is-live' } } });
+/** One delegated handler for every in-page link. Without JavaScript the same links still jump natively. */
+export function handleAnchorClicks() {
+  const onClick = (event: MouseEvent) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    const link = (event.target as Element | null)?.closest?.('a[href^="#"]');
+    const id = link?.getAttribute('href')?.slice(1);
+    if (id && scrollToId(id)) event.preventDefault();
+  };
+  document.addEventListener('click', onClick);
+  return () => document.removeEventListener('click', onClick);
 }
 
-/** Phones and tablets: plays once as `trigger` comes into view. A timeline for the same reason as liveWhileOnScreen. */
-export function reveal(trigger: Element, start = 'top 85%') {
-  return gsap.timeline({ defaults: { duration: 1, ease: 'expo.out' }, scrollTrigger: { trigger, start, toggleActions: 'play none none none' } });
+/**
+ * Masked line reveal for a heading, played once when it scrolls in. SplitText re-splits on resize and font load and
+ * carries the animation's progress over, so lines never re-break mid-animation.
+ */
+export function revealLines(target: Element, vars: { start?: string; delay?: number; stagger?: number } = {}) {
+  return SplitText.create(target, {
+    type: 'lines',
+    mask: 'lines',
+    autoSplit: true,
+    linesClass: 'line',
+    onSplit: (self) =>
+      gsap.from(self.lines, {
+        yPercent: 110,
+        duration: 1.15,
+        ease: 'expo.out',
+        stagger: vars.stagger ?? 0.09,
+        delay: vars.delay ?? 0,
+        scrollTrigger: { trigger: target, start: vars.start ?? 'top 86%', once: true },
+      }),
+  });
 }
 
-/** Phones and tablets: tied directly to the scroll while `trigger` travels from `start` to `end`. */
-export function scrubbed(trigger: Element, start = 'top bottom', end = 'bottom top') {
-  return gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger, start, end, scrub: true } });
+/** Fade-and-rise for a group of elements, staggered, once. */
+export function revealUp(targets: gsap.TweenTarget, trigger: Element, vars: { start?: string; stagger?: number; y?: number; delay?: number } = {}) {
+  return gsap.from(targets, {
+    y: vars.y ?? 28,
+    // Opacity, not autoAlpha: visibility:hidden would make unrevealed links unfocusable and hide them from screen readers.
+    opacity: 0,
+    duration: 1,
+    ease: 'expo.out',
+    stagger: vars.stagger ?? 0.07,
+    delay: vars.delay ?? 0,
+    scrollTrigger: { trigger, start: vars.start ?? 'top 86%', once: true },
+  });
 }
 
-/** Phones and tablets: a chapter's label, masked heading lines and intro paragraph arrive in turn. */
-export function revealCopy(copy: Element, start?: string) {
-  const q = gsap.utils.selector(copy);
-  return reveal(copy, start)
-    .from(q('.label'), { autoAlpha: 0, x: -24 }, 0)
-    .from(q('.line-in'), { yPercent: 112, duration: 1.2, stagger: 0.1 }, 0.08)
-    .from(q('.body'), { autoAlpha: 0, y: 24 }, 0.4);
+/** Keyboard focus that lands inside content still waiting for its entrance finishes that entrance at once. */
+export function revealOnFocus() {
+  const onFocus = (event: FocusEvent) => {
+    const target = event.target as Node;
+    for (const st of ScrollTrigger.getAll()) {
+      if (st.vars.once && st.animation && st.trigger instanceof Element && st.trigger.contains(target)) st.animation.progress(1);
+    }
+  };
+  document.addEventListener('focusin', onFocus);
+  return () => document.removeEventListener('focusin', onFocus);
 }
 
-/** The arch-shaped window a scene is revealed through (clip-path and its bronze outline share these numbers). */
-export const ARCH = {
-  closed: 'inset(41% 47% 31% 47% round 50% 50% 0% 0% / 34% 34% 0% 0%)',
-  open: 'inset(0% 0% 0% 0% round 0% 0% 0% 0% / 0% 0% 0% 0%)',
-  ringClosed: { top: '41%', right: '47%', bottom: '31%', left: '47%' },
-  ringOpen: { top: '0%', right: '0%', bottom: '0%', left: '0%' },
-};
+/** A light section rises as a sheet over the dark one before it: its paper widens to full bleed as it arrives. */
+export function sheetRise(section: Element) {
+  const bg = section.querySelector('.sheet-bg');
+  if (!bg) return;
+  gsap.fromTo(
+    bg,
+    { scaleX: 0.93 },
+    { scaleX: 1, ease: 'none', scrollTrigger: { trigger: section, start: 'top bottom', end: 'top 15%', scrub: true } },
+  );
+}
 
-export { gsap, ScrollTrigger, useGSAP };
+export { gsap, ScrollTrigger, SplitText, useGSAP };

@@ -1,0 +1,194 @@
+.hero {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  padding-block: calc(var(--nav-h) + clamp(20px, 5vh, 64px)) clamp(20px, 4vh, 40px);
+  overflow: clip;
+}
+
+/* A soft wash behind the copy, so the headline never depends on what the 3D happens to be doing behind it. */
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(16 17 20 / 0.72) 0%, rgb(16 17 20 / 0.35) 38%, rgb(16 17 20 / 0) 62%);
+  pointer-events: none;
+}
+
+.hero__inner {
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: clamp(32px, 6vh, 64px);
+}
+
+.hero__copy {
+  align-self: center;
+  max-width: min(64%, 1000px);
+}
+
+.hero__hello {
+  font-size: var(--step-2);
+  color: var(--fg-2);
+  margin-bottom: 0.35em;
+}
+
+.hero__title {
+  font-size: clamp(2.6rem, 0.6rem + 6.8vw, 8.5rem);
+  letter-spacing: -0.048em;
+  line-height: 0.93;
+  text-wrap: initial;
+}
+
+.hero__line {
+  display: block;
+  overflow: hidden;
+  padding: 0 0.08em 0.07em 0;
+  margin-bottom: -0.07em;
+}
+
+.hero__line > span {
+  display: inline-block;
+}
+
+.hero__title em {
+  letter-spacing: -0.015em;
+}
+
+.hero__lead {
+  max-width: 38ch;
+  margin-top: clamp(24px, 4vh, 40px);
+  color: var(--fg-2);
+}
+
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: clamp(24px, 4vh, 36px);
+}
+
+.hero__facts {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  justify-content: space-between;
+  gap: 16px var(--gutter);
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+}
+
+.hero__facts dt {
+  margin-bottom: 6px;
+}
+
+.hero__facts dd {
+  font-family: var(--font-display);
+  font-size: var(--step--1);
+  font-weight: 500;
+}
+
+.hero__status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hero__render {
+  display: none;
+}
+
+/* First paint is the finished composition; on capable screens it settles in over under a second. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero__line > span {
+    animation: hero-rise 1.15s var(--ease-out) both;
+    animation-delay: calc(var(--i) * 85ms + 80ms);
+  }
+
+  .hero__hello,
+  .hero__lead,
+  .hero__actions,
+  .hero__facts {
+    animation: hero-fade 1s var(--ease-out) both;
+  }
+
+  .hero__lead {
+    animation-delay: 0.38s;
+  }
+
+  .hero__actions {
+    animation-delay: 0.48s;
+  }
+
+  .hero__facts {
+    animation-delay: 0.6s;
+  }
+}
+
+@keyframes hero-rise {
+  from {
+    transform: translateY(105%);
+  }
+}
+
+@keyframes hero-fade {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@media (max-width: 1023.98px) {
+  .hero__facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Phones and portrait tablets stack: no fixed stage, the still render sits between the copy and the facts. */
+@media (max-width: 767.98px), (max-aspect-ratio: 23/20) {
+  .hero {
+    min-height: 0;
+    background: var(--ink);
+  }
+
+  .hero::before {
+    display: none;
+  }
+
+  .hero__copy {
+    max-width: 100%;
+  }
+
+  .hero__render {
+    display: block;
+    max-width: none;
+    margin: 8px calc(-1 * var(--margin)) 0;
+  }
+
+  .hero__render img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: cover;
+    /* The studio light falls off into the page instead of ending at a hard edge. */
+    mask-image: radial-gradient(closest-side, #000 62%, transparent);
+  }
+
+  .hero__inner {
+    gap: 24px;
+    grid-template-rows: auto;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .hero__title {
+    font-size: 11.4vw;
+  }
+}
+
+/* Portrait tablets: a centred still rather than a full-bleed one. */
+@media (min-width: 768px) and (max-aspect-ratio: 23/20) {
+  .hero__render {
+    width: min(100%, 640px);
+    margin-inline: auto;
+  }
+}

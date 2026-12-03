@@ -1,11 +1,18 @@
 const paths = {
   arrow: <path d="M4 12h16M14 6l6 6-6 6" />,
+  down: <path d="M12 4v16M6 14l6 6 6-6" />,
   external: <path d="M7 17 17 7M8 7h9v9" />,
-  download: <path d="M12 3v12m-5-5 5 5 5-5M5 21h14" />,
-  mail: (
+  copy: (
     <>
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path d="m3 7 9 6 9-6" />
+      <rect x="8" y="8" width="12" height="12" rx="1.5" />
+      <path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" />
+    </>
+  ),
+  check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  lock: (
+    <>
+      <rect x="5" y="11" width="14" height="9" rx="1.5" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
     </>
   ),
   github: (
@@ -18,39 +25,19 @@ const paths = {
       <circle cx="4" cy="4" r="2" />
     </>
   ),
-  pin: (
+  mail: (
     <>
-      <path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" />
-      <circle cx="12" cy="10" r="2.5" />
-    </>
-  ),
-  compass: (
-    <>
-      <circle cx="12" cy="12" r="9.5" />
-      <path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3z" />
-    </>
-  ),
-  target: (
-    <>
-      <circle cx="12" cy="12" r="9.5" />
-      <circle cx="12" cy="12" r="5.5" />
-      <circle cx="12" cy="12" r="1.5" />
-    </>
-  ),
-  spark: <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2v.2h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" />,
-  people: (
-    <>
-      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-      <circle cx="9" cy="7" r="4" />
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="m3 7 9 6 9-6" />
     </>
   ),
 };
 
 export type IconName = keyof typeof paths;
 
-export function Icon({ name, className = 'icon' }: { name: IconName; className?: string }) {
+export function Icon({ name }: { name: IconName }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <svg className={`icon icon--${name}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       {paths[name]}
     </svg>
   );

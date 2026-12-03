@@ -1,122 +1,141 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { chapters, cvLink } from '../content';
-import { CINEMATIC, ScrollTrigger, scrollToId } from '../lib/motion';
-import { Icon } from './Icon';
-
-const links = chapters.filter((c) => c.id !== 'home');
+import { useEffect, useRef, useState } from 'react';
+import { person, sections } from '../content';
+import { ScrollTrigger, lockScroll } from '../lib/motion';
 
 export function Nav() {
-  const [active, setActive] = useState<string>('home');
-  const [solid, setSolid] = useState(false);
-  const [light, setLight] = useState(false);
+  const navRef = useRef<HTMLElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const menuBtn = useRef<HTMLButtonElement>(null);
-  const firstLink = useRef<HTMLAnchorElement>(null);
 
-  // which chapter is under the middle of the screen; only fires at chapter boundaries, so no re-render per frame
+  // Theme, active link, solid background and hide-on-scroll are written straight to the DOM: no re-render per scroll.
   useEffect(() => {
-    const triggers = chapters.map(({ id }) =>
+    const nav = navRef.current!;
+    const triggers: ScrollTrigger[] = [];
+
+    document.querySelectorAll<HTMLElement>('main > section[data-theme], footer[data-theme]').forEach((section) => {
+      triggers.push(
+        ScrollTrigger.create({
+          trigger: section,
+          start: 'top 36px',
+          end: 'bottom 36px',
+          onToggle: (self) => self.isActive && nav.setAttribute('data-theme', section.dataset.theme!),
+        }),
+      );
+      if (!section.id) return;
+      triggers.push(
+        ScrollTrigger.create({
+          trigger: section,
+          start: 'top 50%',
+          end: 'bottom 50%',
+          onToggle: (self) => {
+            nav.querySelectorAll(`a[href="#${section.id}"]`).forEach((a) => a.setAttribute('aria-current', String(self.isActive)));
+          },
+        }),
+      );
+    });
+
+    triggers.push(
       ScrollTrigger.create({
-        trigger: `#${id}`,
-        start: 'top center',
-        end: 'bottom center',
-        onToggle: (self) => self.isActive && setActive(id),
+        start: 0,
+        end: 'max',
+        onUpdate: (self) => {
+          const y = self.scroll();
+          nav.classList.toggle('is-solid', y > 40);
+          // Hide while reading downwards, return the moment the reader scrolls back up.
+          nav.classList.toggle('is-hidden', y > window.innerHeight * 0.6 && self.direction === 1 && !nav.contains(document.activeElement));
+        },
       }),
     );
-    triggers.push(ScrollTrigger.create({ start: 40, end: 'max', onToggle: (self) => setSolid(self.isActive) }));
-    // the bar turns parchment while the ivory chapter is underneath it: on desktop the wipe and cross-fade are
-    // half-way at mid-screen, while on phones the ivory has to actually reach the bar
-    const edge = (side: string) => () => `${side} ${matchMedia(CINEMATIC).matches ? 'center' : '64px'}`;
-    triggers.push(ScrollTrigger.create({ trigger: '#projects', start: edge('top'), end: edge('bottom'), onToggle: (self) => setLight(self.isActive) }));
+
     return () => triggers.forEach((t) => t.kill());
   }, []);
 
   useEffect(() => {
     if (!open) return;
-    firstLink.current?.focus();
-    document.documentElement.style.overflow = 'hidden';
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      setOpen(false);
-      menuBtn.current?.focus();
-    };
-    window.addEventListener('keydown', onKey);
+    const toggle = toggleRef.current;
+    const page = [document.getElementById('main'), document.querySelector('footer')];
+    page.forEach((el) => el?.setAttribute('inert', ''));
+    lockScroll(true);
+    navRef.current?.querySelector<HTMLElement>('.menu a')?.focus();
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
+    const close = () => setOpen(false);
+    const desktop = matchMedia('(min-width: 1024px)');
+    document.addEventListener('keydown', onKey);
+    desktop.addEventListener('change', close);
     return () => {
-      document.documentElement.style.overflow = '';
-      window.removeEventListener('keydown', onKey);
+      page.forEach((el) => el?.removeAttribute('inert'));
+      lockScroll(false);
+      document.removeEventListener('keydown', onKey);
+      desktop.removeEventListener('change', close);
+      toggle?.focus();
     };
   }, [open]);
 
-  const go = (id: string) => (e: MouseEvent) => {
-    e.preventDefault();
-    if (open) {
-      setOpen(false);
-      menuBtn.current?.focus();
-    }
-    scrollToId(id);
-  };
-
   return (
-    <>
-      <header className="nav" data-solid={solid || undefined} data-tone={light && !open ? 'light' : undefined}>
-        <a className="monogram" href="#home" onClick={go('home')} aria-label="Tharun B.L — back to the beginning">
-          T<span>B</span>
+    <header className="nav" data-theme="dark" data-open={open || undefined} ref={navRef}>
+      <div className="wrap nav__inner">
+        <a className="brand" href="#top" aria-label={`${person.name}, back to top`} data-magnetic>
+          <span className="brand__mark" aria-hidden="true">
+            {person.initials}
+          </span>
+          <span>{person.name}</span>
+          <span className="brand__role">{person.role}</span>
         </a>
 
-        <nav aria-label="Chapters" className="nav-links">
-          {links.map(({ id, nav }) => (
-            <a key={id} href={`#${id}`} onClick={go(id)} className="nav-link" aria-current={active === id ? 'true' : undefined}>
-              {nav}
-              {active === id && <motion.span layoutId="nav-underline" className="nav-underline" transition={{ type: 'spring', stiffness: 380, damping: 34 }} />}
-            </a>
-          ))}
+        <nav aria-label="Sections">
+          <ul className="nav__links">
+            {sections.map((s) => (
+              <li key={s.id}>
+                <a className="nav__link" href={`#${s.id}`}>
+                  <span data-text={s.label}>{s.label}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
         </nav>
 
-        <a className="btn btn--dark btn--small nav-cv" href={cvLink.href} download={cvLink.download || undefined}>
-          <Icon name="download" />
-          <span>{cvLink.label}</span>
-        </a>
-
-        <button ref={menuBtn} className="menu-btn" aria-expanded={open} aria-controls="menu" onClick={() => setOpen((v) => !v)}>
-          <span className="sr-only">{open ? 'Close menu' : 'Open menu'}</span>
-          <span className="menu-lines" data-open={open || undefined} aria-hidden="true" />
-        </button>
-      </header>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            id="menu"
-            className="menu"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.35 }}
+        <div className="nav__end">
+          <span className="nav__status">
+            <span className="status-dot" aria-hidden="true" />
+            {person.status}
+          </span>
+          <a className="btn" href="#contact" data-magnetic>
+            Let’s talk
+          </a>
+          <button
+            ref={toggleRef}
+            className="nav__toggle"
+            type="button"
+            aria-expanded={open}
+            aria-controls="menu"
+            onClick={() => setOpen((v) => !v)}
           >
-            <nav aria-label="Chapters">
-              <ol>
-                {links.map(({ id, n, title }, i) => (
-                  <motion.li
-                    key={id}
-                    initial={{ opacity: 0, y: 24 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.06 * i + 0.1, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <a ref={i === 0 ? firstLink : undefined} href={`#${id}`} onClick={go(id)}>
-                      <span className="menu-n">{n}</span>
-                      {title}
-                    </a>
-                  </motion.li>
-                ))}
-              </ol>
-            </nav>
-            <a className="btn btn--dark" href={cvLink.href} download={cvLink.download || undefined}>
-              <Icon name="download" />
-              <span>{cvLink.label}</span>
-            </a>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </>
+            {open ? 'Close' : 'Menu'}
+            <span className="nav__toggle-bars" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      <div id="menu" className={`menu${open ? ' is-open' : ''}`} data-theme="dark" onClick={(e) => (e.target as Element).closest('a') && setOpen(false)}>
+        <ul className="menu__links">
+          {sections.map((s, i) => (
+            <li key={s.id}>
+              <a href={`#${s.id}`}>
+                <span>{String(i + 2).padStart(2, '0')}</span>
+                {s.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+        <div className="menu__foot">
+          <a className="ulink" href={`mailto:${person.email}`}>
+            {person.email}
+          </a>
+          <span>
+            {person.location} · {person.status}
+          </span>
+        </div>
+      </div>
+    </header>
   );
 }

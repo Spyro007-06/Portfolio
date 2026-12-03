@@ -1,60 +1,47 @@
-import { useEffect, useSyncExternalStore } from 'react';
-import { Story } from './story/Story';
-import { ScrollTrigger, startSmoothScroll } from './lib/motion';
+import { useEffect } from 'react';
+import { ScrollTrigger, handleAnchorClicks, revealOnFocus, startSmoothScroll } from './lib/motion';
 import { Nav } from './components/Nav';
-import { Rail } from './components/Rail';
-import { Hero } from './scenes/Hero';
-import { Hall } from './scenes/Hall';
-import { Forge } from './scenes/Forge';
-import { Pantheon } from './scenes/Pantheon';
-import { Ascent } from './scenes/Ascent';
-import { Gates } from './scenes/Gates';
-import { Footer } from './scenes/Footer';
-import { AetherCanvas } from './experience/AetherCanvas';
-
-// phones get the story cards; tablets and desktop keep the scrolling chapters
-const PHONE = '(max-width: 767.98px)';
-const onPhoneChange = (cb: () => void) => {
-  const mq = matchMedia(PHONE);
-  mq.addEventListener('change', cb);
-  return () => mq.removeEventListener('change', cb);
-};
+import { Pointer } from './components/Pointer';
+import { Stage } from './stage/Stage';
+import { Hero } from './sections/Hero';
+import { About } from './sections/About';
+import { Work } from './sections/Work';
+import { Expertise } from './sections/Expertise';
+import { Journey } from './sections/Journey';
+import { Contact, Footer } from './sections/Contact';
 
 export default function App() {
-  const phone = useSyncExternalStore(onPhoneChange, () => matchMedia(PHONE).matches);
-
   useEffect(() => {
-    const stop = startSmoothScroll();
-    // measurements depend on fonts and painted images, so re-measure once they have arrived
+    const stopScroll = startSmoothScroll();
+    const stopAnchors = handleAnchorClicks();
+    const stopFocus = revealOnFocus();
+    // Positions depend on web fonts and late layout, so measure again once both have settled.
     const refresh = () => ScrollTrigger.refresh();
     document.fonts?.ready.then(refresh);
     window.addEventListener('load', refresh);
     return () => {
-      stop();
+      stopScroll();
+      stopAnchors();
+      stopFocus();
       window.removeEventListener('load', refresh);
     };
   }, []);
-
-  if (phone) return <Story />;
-
-  const aetherPreview = new URLSearchParams(window.location.search).get('aether') === '1'
-    && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   return (
     <>
       <a className="skip" href="#about">
         Skip to content
       </a>
+      <Pointer />
       <Nav />
-      <Rail />
-      {aetherPreview && <AetherCanvas />}
-      <main>
+      <Stage />
+      <main id="main">
         <Hero />
-        <Hall />
-        <Forge />
-        <Pantheon />
-        <Ascent />
-        <Gates />
+        <About />
+        <Work />
+        <Expertise />
+        <Journey />
+        <Contact />
       </main>
       <Footer />
     </>
