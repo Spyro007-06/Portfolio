@@ -1,13 +1,15 @@
 import * as THREE from 'three';
+import type { Vec3 } from '../types';
 import {
   glowPoints, glowSprite, instanced, lightPool, lightShaft, scaled, seeded, shaftMaterial,
   type EnvironmentFactory, type Look, type Placement,
 } from './kit';
 
 /**
- * Chronicles — a monumental library rotunda at dusk. Seven tiers of shelves and balconies around a well, a spiral
- * stair, warm lamps on every tier, an armillary astrolabe turning at the centre, and cold skylight falling through
- * an open dome — the opening the camera rises through into Ascension.
+ * Chronicles — a monumental library rotunda at dusk. Seven tiers of shelves behind corbelled balconies around a
+ * well, a spiral stair, reading desks and torchères on a flagstone floor, warm lamps on every tier, an armillary
+ * astrolabe turning at the centre, and cold skylight (with dust in it) falling through an open dome — the opening the
+ * camera rises through into Ascension.
  *
  * Local space: the rotunda is centred on (0, y, CENTER_Z) with radius RADIUS; its doorway faces +z.
  */
@@ -24,7 +26,7 @@ const look: Look = {
   hemiGround: '#1a120c',
   hemiIntensity: 0.5,
   key: '#f0c890',
-  keyIntensity: 1.6,
+  keyIntensity: 1.9,
   keyDir: [-3, 8, 4],
   rim: '#8796c9',
   rimIntensity: 160,
@@ -41,6 +43,30 @@ const TIER_HEIGHT = 5.6;
 const TOP = TIERS * TIER_HEIGHT;
 const OCULUS_RADIUS = 10;
 const BOOK_COLORS = ['#5a1f1b', '#7a2e22', '#3e2a1c', '#2a3a2c', '#1f2a40', '#6b4a24', '#8a6a3a', '#3b1e2e', '#4a3020', '#2e2a3e'];
+
+/** Flagstones: a 4 × 4 tile of slabs with dark joints and per-slab tone, white so it multiplies the material. */
+function flagstoneTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const context = canvas.getContext('2d');
+  if (context) {
+    const random = seeded(31);
+    context.fillStyle = '#5c544c';
+    context.fillRect(0, 0, 256, 256);
+    for (let row = 0; row < 4; row += 1) {
+      for (let column = 0; column < 4; column += 1) {
+        const tone = 196 + Math.floor(random() * 59);
+        context.fillStyle = `rgb(${tone}, ${tone - 6}, ${tone - 14})`;
+        context.fillRect(column * 64 + 2, row * 64 + 2, 60, 60);
+      }
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(5, 5);
+  return texture;
+}
 
 /** Yaw that turns a box's local x axis along the wall's tangent at angle θ (so its depth faces the centre). */
 const tangentYaw = (angle: number) => -angle - Math.PI / 2;
@@ -93,7 +119,6 @@ export const createChronicles: EnvironmentFactory = ({ quality }) => {
       }
     }
   }
-  group.add(instanced(box, darkWood, uprights));
   group.add(instanced(box, wood, boards));
   group.add(instanced(box, new THREE.MeshStandardMaterial({ roughness: 0.78 }), books));
 
@@ -111,10 +136,16 @@ export const createChronicles: EnvironmentFactory = ({ quality }) => {
   const rails: Placement[] = [];
   const balusters: Placement[] = [];
   const balusterCount = scaled(72, quality);
+  const fascias: Placement[] = [];
   for (let tier = 1; tier < TIERS; tier += 1) {
     const y = tier * TIER_HEIGHT;
     balconyFloors.push({ position: [0, y - 0.15, CENTER_Z] });
-    rails.push({ position: [0, y + 1.1, CENTER_Z] });
+    rails.push({ position: [0, y + 1.1, CENTER_Z] }, { position: [0, y - 0.78, CENTER_Z] });
+    fascias.push({ position: [0, y - 0.46, CENTER_Z] });
+    // A carved bracket under the balcony at every upright, sharing the uprights' draw call.
+    for (let bay = 0; bay < bays; bay += 1) {
+      uprights.push({ position: onCircle(bay * bayAngle, RADIUS - 1.9, y - 1.05), rotation: [0, tangentYaw(bay * bayAngle), 0], scale: [0.32, 1, 2.3] });
+    }
     for (let i = 0; i < balusterCount; i += 1) {
       const angle = (i / balusterCount) * Math.PI * 2;
       balusters.push({ position: onCircle(angle, RADIUS - 3.15, y + 0.5) });
@@ -123,20 +154,44 @@ export const createChronicles: EnvironmentFactory = ({ quality }) => {
   group.add(instanced(new THREE.RingGeometry(RADIUS - 3.2, RADIUS, 96, 1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2b1c12', roughness: 0.8, side: THREE.DoubleSide }), balconyFloors));
   group.add(instanced(new THREE.TorusGeometry(RADIUS - 3.15, 0.07, 6, 160).rotateX(Math.PI / 2), brass, rails));
   group.add(instanced(new THREE.CylinderGeometry(0.06, 0.09, 1.1, 6), darkWood, balusters));
+  group.add(instanced(
+    new THREE.CylinderGeometry(RADIUS - 3.2, RADIUS - 3.2, 0.62, 96, 1, true),
+    new THREE.MeshStandardMaterial({ color: '#2c1c12', roughness: 0.55, metalness: 0.05, side: THREE.BackSide }),
+    fascias,
+  ));
 
   // Floor: dark parquet with a brass compass rose.
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(RADIUS + 0.5, 96).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2a1d15', roughness: 0.42, metalness: 0.1 }));
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(RADIUS + 0.5, 96).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#4a3e35', map: flagstoneTexture(), roughness: 0.36, metalness: 0.05 }));
   floor.position.set(0, 0, CENTER_Z);
   group.add(floor);
   group.add(instanced(new THREE.TorusGeometry(1, 0.012, 4, 128).rotateX(Math.PI / 2), brass, [
     { position: [0, 0.02, CENTER_Z], scale: [6, 6, 6] },
     { position: [0, 0.02, CENTER_Z], scale: [9.5, 6, 9.5] },
   ]));
-  group.add(instanced(box, brass, [0, 1, 2, 3].map((i) => ({
-    position: [0, 0.02, CENTER_Z] as const,
-    rotation: [0, (i * Math.PI) / 4, 0] as const,
-    scale: [i % 2 ? 12 : 19, 0.02, 0.12] as const,
-  }))));
+  const brassBars: Placement[] = [0, 1, 2, 3].map((i) => ({
+    position: [0, 0.02, CENTER_Z],
+    rotation: [0, (i * Math.PI) / 4, 0],
+    scale: [i % 2 ? 12 : 19, 0.02, 0.12],
+  }));
+
+  // Reading desks around the compass rose, clear of the doorway and the stair, each with a lamp; and torchères
+  // standing at the foot of the balconies. Their lights join the lamps' single draw.
+  const floorLights: Vec3[] = [];
+  [-1.9, -1.2, -0.5, 0.2, 2.75, 3.45].forEach((angle) => {
+    const yaw = tangentYaw(angle);
+    uprights.push({ position: onCircle(angle, 11.5, 1.45), rotation: [0, yaw, 0], scale: [2.8, 0.12, 1.3] });
+    [-1, 1].forEach((side) => {
+      const [x, , z] = onCircle(angle, 11.5, 0);
+      uprights.push({ position: [x - Math.sin(angle) * side * 1.1, 0.7, z + Math.cos(angle) * side * 1.1], rotation: [0, yaw, 0], scale: [0.4, 1.4, 1.1] });
+    });
+    floorLights.push(onCircle(angle + 0.06, 11.3, 2.15));
+  });
+  [0.39, 2.75, 3.53, 4.32, 5.11, 5.89].forEach((angle) => {
+    brassBars.push({ position: onCircle(angle, 15, 2.1), scale: [0.12, 4.2, 0.12] });
+    floorLights.push(onCircle(angle, 15, 4.35));
+  });
+  group.add(instanced(box, brass, brassBars));
+  group.add(instanced(box, darkWood, uprights));
 
   // A spiral stair winding up the side of the well.
   const stairCenter = new THREE.Vector3(-9, 0, CENTER_Z - 9);
@@ -161,7 +216,10 @@ export const createChronicles: EnvironmentFactory = ({ quality }) => {
       if (!isDoorway(angle, tier)) lamps.push(onCircle(angle, RADIUS - 2.7, tier * TIER_HEIGHT + 4.6));
     }
   }
-  const lampGlow = glowPoints(lamps, '#ffb066', 2.2, 0.9);
+  const lampGlow = glowPoints([...lamps, ...floorLights], '#ffb066', 3.4, 1);
+  // Warm pools on the flagstones under every desk lamp and torchère: one instanced draw.
+  const warmPool = lightPool('#ffa860', 7, 0.3);
+  group.add(instanced(warmPool.geometry, warmPool.material, floorLights.map(([x, , z]) => ({ position: [x, 0.05, z] }))));
   group.add(lampGlow);
 
   // The dome: a cornice, ribs rising to an open oculus, and the cold skylight falling through it.
@@ -187,25 +245,48 @@ export const createChronicles: EnvironmentFactory = ({ quality }) => {
   const skylightShaft = lightShaft(OCULUS_RADIUS - 2.5, OCULUS_RADIUS + 1, TOP + 30, skylight);
   skylightShaft.position.set(0, TOP + 30, CENTER_Z);
   group.add(skylightShaft);
+  const dustRandom = seeded(99);
+  const dust = glowPoints(Array.from({ length: scaled(260, quality) }, () => {
+    const angle = dustRandom() * Math.PI * 2;
+    const radius = Math.sqrt(dustRandom()) * (OCULUS_RADIUS - 2.5);
+    return onCircle(angle, radius, 0.5 + dustRandom() * (TOP + 8));
+  }), '#d8e2f6', 0.2, 0.55);
+  group.add(dust);
   const pool = lightPool('#9fb4e6', 26, 0.35);
   pool.position.set(0, 0.04, CENTER_Z);
   group.add(pool);
 
   // The armillary astrolabe, floating in the well beneath the oculus.
   const astrolabe = new THREE.Group();
-  astrolabe.position.set(0, 21, CENTER_Z);
+  astrolabe.position.set(0, 19, CENTER_Z);
   // Kept modest: it turns in the well beside the Journey copy, never behind it.
-  astrolabe.scale.setScalar(0.7);
+  astrolabe.scale.setScalar(0.5);
   group.add(astrolabe);
+  const orb = new THREE.SphereGeometry(0.26, 16, 8);
+  const orbMaterial = new THREE.MeshStandardMaterial({ color: '#e8c48a', roughness: 0.25, metalness: 0.9, emissive: '#6a4410', emissiveIntensity: 0.6 });
   const armillary = [3.4, 4.2, 5].map((radius) => {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.07, 8, 160), brass);
     astrolabe.add(ring);
     return ring;
   });
+  armillary.forEach((ring, i) => {
+    const bead = new THREE.Mesh(orb, orbMaterial);
+    const angle = i * 2.1;
+    bead.position.set(Math.cos(angle) * (3.4 + i * 0.8), Math.sin(angle) * (3.4 + i * 0.8), 0);
+    ring.add(bead);
+  });
   const ecliptic = new THREE.Mesh(new THREE.TorusGeometry(5.6, 0.16, 6, 160), brass);
   ecliptic.rotation.x = Math.PI / 2 - 0.41;
   astrolabe.add(ecliptic);
   astrolabe.add(new THREE.Mesh(new THREE.SphereGeometry(0.75, 32, 16), new THREE.MeshBasicMaterial({ color: '#ffd9a0' })));
+  const meridian = new THREE.Mesh(new THREE.TorusGeometry(5.95, 0.1, 8, 192), brass);
+  astrolabe.add(meridian);
+  const ticks: Placement[] = Array.from({ length: 72 }, (_, i) => {
+    const angle = (i / 72) * Math.PI * 2;
+    const long = i % 6 === 0 ? 1.8 : 1;
+    return { position: [Math.cos(angle) * (5.95 - 0.22 * long), Math.sin(angle) * (5.95 - 0.22 * long), 0], rotation: [0, 0, angle], scale: [0.36 * long, 0.04, 0.06] };
+  });
+  astrolabe.add(instanced(box, brass, ticks));
   astrolabe.add(glowSprite('#ffb066', 9, 0.5));
 
   return {
