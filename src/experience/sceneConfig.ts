@@ -6,6 +6,9 @@ import type { SceneDefinition, SceneId } from './types';
  * Camera coordinates and density values are art-direction starting points.
  * They must be calibrated against real geometry and device profiling during
  * the Awakening scene implementation.
+ *
+ * `progress` ranges are fallbacks only: at runtime each scene's range is
+ * measured from its `sectionId` element (see measureSceneRange).
  */
 export const SCENES = [
   {

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { ScrollTrigger } from '../lib/motion';
 import { SCENE_BY_ID } from './sceneConfig';
-import { getSceneProgress, lerp, smoothstep } from './progress';
+import { getSceneProgress, lerp, measureSceneRange, smoothstep } from './progress';
 import { getInitialQualityProfile } from './quality';
 import './aether.css';
 
@@ -265,6 +265,19 @@ export function AetherCanvas() {
         onUpdate: (self) => { targetProgress = self.progress; },
       });
 
+      // The scene's range comes from where #home really sits (re-measured after every refresh, once pins are
+      // placed); the fade-out lasts one viewport height, as the next chapter scrolls in.
+      let range = awakening.progress;
+      let fadeLength = 0.055;
+      const measure = () => {
+        const maxScroll = ScrollTrigger.maxScroll(window);
+        const viewport = canvas.clientHeight || window.innerHeight;
+        range = measureSceneRange(awakening, maxScroll, viewport);
+        if (maxScroll > 0) fadeLength = viewport / maxScroll;
+      };
+      measure();
+      ScrollTrigger.addEventListener('refresh', measure);
+
       let frame = 0;
       let lastTime = performance.now();
       let opacity = -1;
@@ -275,7 +288,7 @@ export function AetherCanvas() {
         lastTime = time;
         currentProgress += (targetProgress - currentProgress) * (1 - Math.pow(1 - 0.055, frames));
 
-        const fadeAfterAwakening = smoothstep((currentProgress - awakening.progress.end) / 0.055);
+        const fadeAfterAwakening = smoothstep((currentProgress - range.end) / fadeLength);
         const nextOpacity = 1 - fadeAfterAwakening;
         if (nextOpacity !== opacity) {
           opacity = nextOpacity;
@@ -284,7 +297,7 @@ export function AetherCanvas() {
         // Fully faded out: skip the GPU work for the rest of the page.
         if (opacity === 0) return;
 
-        const local = smoothstep(getSceneProgress(currentProgress, awakening));
+        const local = smoothstep(getSceneProgress(currentProgress, { progress: range }));
         const drift = smoothstep(currentProgress);
         const enter = awakening.camera.enter;
         const exit = awakening.camera.exit;
@@ -314,6 +327,7 @@ export function AetherCanvas() {
         window.cancelAnimationFrame(frame);
         window.removeEventListener('resize', resize);
         canvas.removeEventListener('webglcontextlost', onContextLost);
+        ScrollTrigger.removeEventListener('refresh', measure);
         trigger.kill();
         renderer.dispose();
         scene.traverse((object) => {
