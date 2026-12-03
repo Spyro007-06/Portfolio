@@ -1,193 +1,31 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { ScrollTrigger } from '../lib/motion';
-import { SCENE_BY_ID } from './sceneConfig';
+import { SCENES } from './sceneConfig';
 import { getSceneProgress, lerp, measureSceneRange, smoothstep } from './progress';
 import { getInitialQualityProfile } from './quality';
+import type { ProgressRange, SceneDefinition } from './types';
+import { ENVIRONMENTS } from './world';
+import { createSky, disposeShared, LookState, type Environment } from './world/kit';
 import './aether.css';
 
-type WorldRefs = {
-  island: THREE.Group;
-  clouds: THREE.Group;
-  stars: THREE.Points;
+type LiveScene = {
+  def: SceneDefinition;
+  env: Environment;
+  look: LookState;
+  origin: THREE.Vector3;
+  range: ProgressRange;
+  hazeColor: THREE.Color;
 };
 
-function makeMountainGeometry(seed: number, width: number, depth: number) {
-  const columns = 96;
-  const rows = 34;
-  const positions: number[] = [];
-  const indices: number[] = [];
-
-  for (let row = 0; row <= rows; row += 1) {
-    const z = -depth * (row / rows);
-    for (let column = 0; column <= columns; column += 1) {
-      const x = width * (column / columns - 0.5);
-      const ridge = Math.sin(x * 0.19 + seed) * 1.7
-        + Math.sin(x * 0.43 + seed * 2.1) * 0.72
-        + Math.cos(x * 0.075 - seed) * 1.2;
-      const distanceFalloff = 1 - row / (rows + 4);
-      const height = Math.max(-1.8, ridge * distanceFalloff + 0.8);
-      positions.push(x, height, z);
-    }
+/** Built environments, in story order, up to the first one that is not built yet. */
+function builtScenes() {
+  const built: SceneDefinition[] = [];
+  for (const scene of SCENES) {
+    if (!ENVIRONMENTS[scene.id]) break;
+    built.push(scene);
   }
-
-  for (let row = 0; row < rows; row += 1) {
-    for (let column = 0; column < columns; column += 1) {
-      const a = row * (columns + 1) + column;
-      const b = a + columns + 1;
-      indices.push(a, b, a + 1, b, b + 1, a + 1);
-    }
-  }
-
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-function createCloudBank(parent: THREE.Group, z: number, y: number, scale: number, seed: number) {
-  const bank = new THREE.Group();
-  const material = new THREE.MeshStandardMaterial({
-    color: '#A8C3D0',
-    roughness: 1,
-    transparent: true,
-    opacity: 0.19,
-    depthWrite: false,
-  });
-  for (let i = 0; i < 13; i += 1) {
-    const radius = 1.5 + ((i * 17 + seed * 11) % 9) * 0.34;
-    const puff = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 9), material);
-    puff.position.set((i - 6) * 2.8 + Math.sin(i * 1.7 + seed) * 1.4, Math.cos(i * 0.8) * 0.65, Math.sin(i * 0.6) * 1.2);
-    puff.scale.set(1.55, 0.48, 0.78);
-    bank.add(puff);
-  }
-  bank.position.set(seed % 2 ? -3 : 2, y, z);
-  bank.scale.setScalar(scale);
-  parent.add(bank);
-}
-
-function createAwakeningWorld(scene: THREE.Scene): WorldRefs {
-  const world = new THREE.Group();
-  scene.add(world);
-
-  const mountainMaterial = new THREE.MeshStandardMaterial({
-    color: '#314958',
-    roughness: 1,
-    metalness: 0.02,
-    flatShading: true,
-  });
-  const farMountain = new THREE.Mesh(makeMountainGeometry(2.2, 112, 54), mountainMaterial);
-  farMountain.position.set(0, -1.8, -35);
-  world.add(farMountain);
-
-  const nearMountain = new THREE.Mesh(makeMountainGeometry(5.7, 90, 36), new THREE.MeshStandardMaterial({
-    color: '#1D3441',
-    roughness: 1,
-    flatShading: true,
-  }));
-  nearMountain.position.set(0, -3.6, -18);
-  world.add(nearMountain);
-
-  const island = new THREE.Group();
-  island.position.set(0, 1.15, -2.4);
-  world.add(island);
-
-  const rockGeometry = new THREE.SphereGeometry(5.5, 48, 28);
-  const rockPositions = rockGeometry.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < rockPositions.count; i += 1) {
-    const x = rockPositions.getX(i);
-    const y = rockPositions.getY(i);
-    const z = rockPositions.getZ(i);
-    const noise = Math.sin(x * 1.7 + z * 0.8) * 0.19 + Math.cos(z * 1.3 - y) * 0.14;
-    rockPositions.setY(i, y + noise);
-  }
-  rockGeometry.computeVertexNormals();
-  const rock = new THREE.Mesh(rockGeometry, new THREE.MeshStandardMaterial({
-    color: '#263B40',
-    roughness: 0.96,
-    metalness: 0.08,
-    flatShading: true,
-  }));
-  rock.scale.set(1.35, 0.52, 0.9);
-  rock.position.y = -1.2;
-  island.add(rock);
-
-  const platform = new THREE.Mesh(
-    new THREE.CylinderGeometry(4.5, 4.1, 0.55, 12, 1),
-    new THREE.MeshStandardMaterial({ color: '#6E6757', roughness: 0.83, metalness: 0.12 }),
-  );
-  platform.position.y = 0.05;
-  island.add(platform);
-
-  const keep = new THREE.Group();
-  const stone = new THREE.MeshStandardMaterial({ color: '#B9A98B', roughness: 0.72, metalness: 0.12 });
-  const darkStone = new THREE.MeshStandardMaterial({ color: '#5D625C', roughness: 0.88 });
-  const core = new THREE.Mesh(new THREE.BoxGeometry(1.65, 3.5, 1.65), stone);
-  core.position.y = 1.95;
-  keep.add(core);
-
-  const crown = new THREE.Mesh(new THREE.ConeGeometry(1.28, 1.5, 4), new THREE.MeshStandardMaterial({
-    color: '#B58A58',
-    roughness: 0.55,
-    metalness: 0.48,
-  }));
-  crown.position.y = 4.35;
-  crown.rotation.y = Math.PI / 4;
-  keep.add(crown);
-
-  for (let i = 0; i < 4; i += 1) {
-    const angle = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    const tower = new THREE.Group();
-    tower.position.set(Math.cos(angle) * 2.7, 0.45, Math.sin(angle) * 2.7);
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.48, 2.7, 8), stone);
-    shaft.position.y = 1.35;
-    tower.add(shaft);
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.05, 8), darkStone);
-    roof.position.y = 3.15;
-    tower.add(roof);
-    keep.add(tower);
-  }
-  island.add(keep);
-
-  const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(6.2, 0.045, 8, 120),
-    new THREE.MeshStandardMaterial({ color: '#D7B77A', emissive: '#795A2E', emissiveIntensity: 0.34, metalness: 0.8, roughness: 0.3 }),
-  );
-  ring.rotation.x = Math.PI / 2.35;
-  ring.position.y = 1.8;
-  island.add(ring);
-
-  const clouds = new THREE.Group();
-  scene.add(clouds);
-  createCloudBank(clouds, -8, -1.8, 1.25, 1);
-  createCloudBank(clouds, -14, 0.1, 0.95, 2);
-  createCloudBank(clouds, 3, -3.2, 1.1, 3);
-
-  const starCount = 520;
-  const starPositions = new Float32Array(starCount * 3);
-  let random = 1729;
-  const nextRandom = () => {
-    random = (random * 16807) % 2147483647;
-    return (random - 1) / 2147483646;
-  };
-  for (let i = 0; i < starCount; i += 1) {
-    starPositions[i * 3] = (nextRandom() - 0.5) * 105;
-    starPositions[i * 3 + 1] = nextRandom() * 36 - 2;
-    starPositions[i * 3 + 2] = -8 - nextRandom() * 58;
-  }
-  const starGeometry = new THREE.BufferGeometry();
-  starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
-  const stars = new THREE.Points(starGeometry, new THREE.PointsMaterial({
-    color: '#D7E2E2',
-    size: 0.075,
-    transparent: true,
-    opacity: 0.78,
-    sizeAttenuation: true,
-  }));
-  scene.add(stars);
-
-  return { island, clouds, stars };
+  return built;
 }
 
 export function AetherCanvas() {
@@ -195,7 +33,8 @@ export function AetherCanvas() {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    const wrapper = canvas?.parentElement;
+    if (!canvas || !wrapper) return;
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reducedMotion) return;
@@ -215,43 +54,60 @@ export function AetherCanvas() {
       });
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.12;
       renderer.shadowMap.enabled = false;
 
-      const awakening = SCENE_BY_ID.awakening;
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(awakening.palette.background);
-      scene.fog = new THREE.FogExp2(awakening.palette.atmosphere, 0.012);
+      const fog = new THREE.FogExp2('#000000', 0.01);
+      scene.fog = fog;
+      const sky = createSky();
+      scene.add(sky.mesh);
 
-      const camera = new THREE.PerspectiveCamera(awakening.camera.enter.fov, window.innerWidth / window.innerHeight, 0.1, 180);
-      camera.position.set(...awakening.camera.enter.position);
-      camera.lookAt(...awakening.camera.enter.target);
+      // One fixed light rig for the whole world, re-tuned per environment. Lights are never added or removed, so
+      // no material has to recompile at a transition.
+      const hemi = new THREE.HemisphereLight('#ffffff', '#000000', 1);
+      const key = new THREE.DirectionalLight('#ffffff', 1);
+      const rim = new THREE.PointLight('#ffffff', 1, 50, 2);
+      scene.add(hemi, key, rim);
 
-      scene.add(new THREE.HemisphereLight('#D7E4E5', '#17242B', 1.35));
-      const sun = new THREE.DirectionalLight('#F1D6A2', 3.1);
-      sun.position.set(-9, 15, 10);
-      scene.add(sun);
-      const rim = new THREE.PointLight('#83AFC1', 42, 52, 2);
-      rim.position.set(10, 5, -14);
-      scene.add(rim);
+      const live: LiveScene[] = builtScenes().map((def) => {
+        const origin = new THREE.Vector3(...def.origin);
+        const env = ENVIRONMENTS[def.id]!({ scene: def, quality });
+        env.group.position.copy(origin);
+        scene.add(env.group);
+        return {
+          def,
+          env,
+          look: LookState.from(env.look, def.origin),
+          origin,
+          range: def.progress,
+          hazeColor: new THREE.Color(def.transition?.hazeColor ?? '#000000'),
+        };
+      });
+      const lastScene = live[live.length - 1];
+      const worldComplete = lastScene.def.id === SCENES[SCENES.length - 1].id;
 
-      const world = createAwakeningWorld(scene);
-      // Size from the canvas's own box: innerWidth includes the scrollbar and stretched the image horizontally.
+      const camera = new THREE.PerspectiveCamera(live[0].def.camera.enter.fov, 1, 0.1, 420);
+
+      // Adaptive resolution: the pixel ratio steps down under sustained load and back up when there is headroom.
+      const maxDpr = Math.min(window.devicePixelRatio || 1, quality.maxDpr);
+      const minDpr = Math.min(maxDpr, 0.8);
+      let dpr = maxDpr;
       const resize = () => {
         const width = canvas.clientWidth || window.innerWidth;
         const height = canvas.clientHeight || window.innerHeight;
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality.maxDpr));
+        renderer.setPixelRatio(dpr);
         renderer.setSize(width, height, false);
       };
       resize();
       window.addEventListener('resize', resize, { passive: true });
 
+      let frame = 0;
       // A lost context (GPU reset, driver crash) would leave a blank opaque layer over the original artwork.
       const onContextLost = () => {
         window.cancelAnimationFrame(frame);
-        canvas.parentElement?.setAttribute('data-failed', 'true');
+        wrapper.setAttribute('data-failed', 'true');
       };
       canvas.addEventListener('webglcontextlost', onContextLost);
 
@@ -265,61 +121,195 @@ export function AetherCanvas() {
         onUpdate: (self) => { targetProgress = self.progress; },
       });
 
-      // The scene's range comes from where #home really sits (re-measured after every refresh, once pins are
-      // placed); the fade-out lasts one viewport height, as the next chapter scrolls in.
-      let range = awakening.progress;
+      // Ranges come from where each chapter really sits (re-measured after every refresh, once pins are placed).
+      // A flight between environments lasts the one viewport of scroll between two chapters.
       let fadeLength = 0.055;
       const measure = () => {
         const maxScroll = ScrollTrigger.maxScroll(window);
         const viewport = canvas.clientHeight || window.innerHeight;
-        range = measureSceneRange(awakening, maxScroll, viewport);
+        live.forEach((item) => { item.range = measureSceneRange(item.def, maxScroll, viewport); });
         if (maxScroll > 0) fadeLength = viewport / maxScroll;
       };
       measure();
       ScrollTrigger.addEventListener('refresh', measure);
 
-      let frame = 0;
-      let lastTime = performance.now();
-      let opacity = -1;
-      const render = (time = performance.now()) => {
-        frame = window.requestAnimationFrame(render);
-        // Same easing at 60, 120 or 144 Hz: 0.055 per 60 Hz frame, scaled by real elapsed time (capped after a stall).
-        const frames = Math.min((time - lastTime) / (1000 / 60), 4);
-        lastTime = time;
-        currentProgress += (targetProgress - currentProgress) * (1 - Math.pow(1 - 0.055, frames));
+      // Compile every environment's shaders now, so no transition stalls on a first-time compile.
+      renderer.compile(scene, camera);
 
-        const fadeAfterAwakening = smoothstep((currentProgress - range.end) / fadeLength);
-        const nextOpacity = 1 - fadeAfterAwakening;
-        if (nextOpacity !== opacity) {
-          opacity = nextOpacity;
-          canvas.style.opacity = String(opacity);
-        }
-        // Fully faded out: skip the GPU work for the rest of the page.
-        if (opacity === 0) return;
+      const blended = new LookState();
+      const position = new THREE.Vector3();
+      const target = new THREE.Vector3();
+      const from = new THREE.Vector3();
+      const to = new THREE.Vector3();
+      const via = new THREE.Vector3();
+      const fromTarget = new THREE.Vector3();
+      const toTarget = new THREE.Vector3();
 
-        const local = smoothstep(getSceneProgress(currentProgress, { progress: range }));
-        const drift = smoothstep(currentProgress);
-        const enter = awakening.camera.enter;
-        const exit = awakening.camera.exit;
-
-        camera.position.set(
+      const poseIn = (item: LiveScene, local: number) => {
+        const { enter, exit } = item.def.camera;
+        position.set(
           lerp(enter.position[0], exit.position[0], local),
           lerp(enter.position[1], exit.position[1], local),
           lerp(enter.position[2], exit.position[2], local),
-        );
-        camera.fov = lerp(enter.fov, exit.fov, local);
-        camera.updateProjectionMatrix();
-        camera.lookAt(
+        ).add(item.origin);
+        target.set(
           lerp(enter.target[0], exit.target[0], local),
           lerp(enter.target[1], exit.target[1], local),
           lerp(enter.target[2], exit.target[2], local),
-        );
+        ).add(item.origin);
+        camera.fov = lerp(enter.fov, exit.fov, local);
+      };
 
-        world.island.rotation.y = Math.sin(drift * Math.PI) * 0.09;
-        world.island.position.y = 1.15 + Math.sin(time * 0.00035) * 0.12;
-        world.clouds.position.x = Math.sin(time * 0.000045) * 1.4;
-        world.stars.rotation.y = drift * 0.035;
+      let lastTime = performance.now();
+      let opacity = -1;
+      let scrim = '';
+      let sampleStart = lastTime;
+      let sampleFrames = 0;
+      let sampleTime = 0;
+      let calmSamples = 0;
+
+      const render = (time = performance.now()) => {
+        frame = window.requestAnimationFrame(render);
+        const elapsed = time - lastTime;
+        lastTime = time;
+
+        // Same easing at 60, 120 or 144 Hz: 0.055 per 60 Hz frame, scaled by real elapsed time (capped after a stall).
+        const frames = Math.min(elapsed / (1000 / 60), 4);
+        currentProgress += (targetProgress - currentProgress) * (1 - Math.pow(1 - 0.055, frames));
+        const progress = currentProgress;
+
+        // While the world is still being built, the canvas fades out after its last environment.
+        const fade = worldComplete ? 0 : smoothstep((progress - lastScene.range.end) / fadeLength);
+        const nextOpacity = 1 - fade;
+        if (nextOpacity !== opacity) {
+          opacity = nextOpacity;
+          // Fade the whole layer: its own background would otherwise keep covering the chapter artwork.
+          wrapper.style.opacity = String(opacity);
+        }
+        if (opacity === 0) return;
+
+        // Where are we: inside one environment, or flying from one into the next?
+        let current = live.length - 1;
+        let next = -1;
+        let local = 1;
+        let flight = 0;
+        for (let i = 0; i < live.length; i += 1) {
+          const { range } = live[i];
+          const following = live[i + 1];
+          if (progress <= range.end || !following) {
+            current = i;
+            local = smoothstep(getSceneProgress(progress, { progress: range }));
+            break;
+          }
+          if (progress < following.range.start) {
+            current = i;
+            next = i + 1;
+            flight = smoothstep((progress - range.end) / Math.max(following.range.start - range.end, 1e-6));
+            break;
+          }
+        }
+
+        const a = live[current];
+        if (next < 0) {
+          poseIn(a, local);
+          blended.copy(a.look);
+        } else {
+          const b = live[next];
+          poseIn(a, 1);
+          from.copy(position);
+          fromTarget.copy(target);
+          const startFov = camera.fov;
+          poseIn(b, 0);
+          to.copy(position);
+          toTarget.copy(target);
+          camera.fov = lerp(startFov, camera.fov, flight);
+
+          // Quadratic Bézier through the transition's control point.
+          const transition = a.def.transition;
+          if (transition) via.set(...transition.through);
+          else via.lerpVectors(from, to, 0.5);
+          const u = 1 - flight;
+          position.set(0, 0, 0)
+            .addScaledVector(from, u * u)
+            .addScaledVector(via, 2 * u * flight)
+            .addScaledVector(to, flight * flight);
+          target.lerpVectors(fromTarget, toTarget, flight);
+
+          // Mid-flight the world thickens into this transition's own haze: cloud, shadow, light or dusk.
+          blended.blend(a.look, b.look, flight);
+          const veil = Math.sin(flight * Math.PI);
+          blended.fogDensity += (transition?.haze ?? 0.04) * veil;
+          blended.fog.lerp(a.hazeColor, veil * 0.85);
+          blended.skyTop.lerp(a.hazeColor, veil * 0.6);
+          blended.skyBottom.lerp(a.hazeColor, veil * 0.75);
+        }
+
+        camera.position.copy(position);
+        camera.lookAt(target);
+        camera.updateProjectionMatrix();
+
+        fog.color.copy(blended.fog);
+        fog.density = blended.fogDensity;
+        sky.mesh.position.copy(camera.position);
+        sky.uniforms.uTop.value.copy(blended.skyTop);
+        sky.uniforms.uHorizon.value.copy(blended.fog);
+        sky.uniforms.uBottom.value.copy(blended.skyBottom);
+        sky.uniforms.uGlow.value.copy(blended.glow);
+        sky.uniforms.uGlowDir.value.copy(blended.glowDir);
+        sky.uniforms.uGlowStrength.value = blended.glowStrength;
+        hemi.color.copy(blended.hemiSky);
+        hemi.groundColor.copy(blended.hemiGround);
+        hemi.intensity = blended.hemiIntensity;
+        key.color.copy(blended.key);
+        key.intensity = blended.keyIntensity;
+        key.position.copy(blended.keyDir);
+        rim.color.copy(blended.rim);
+        rim.intensity = blended.rimIntensity;
+        rim.position.copy(blended.rimPos);
+        rim.distance = blended.rimDistance;
+        renderer.toneMappingExposure = blended.exposure;
+
+        const [r, g, b, alpha] = blended.scrim;
+        const nextScrim = `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${alpha.toFixed(3)})`;
+        if (nextScrim !== scrim) {
+          scrim = nextScrim;
+          wrapper.style.setProperty('--aether-scrim', scrim);
+        }
+
+        // Only the environments on screen are drawn and animated.
+        for (let i = 0; i < live.length; i += 1) {
+          const visible = i === current || i === next;
+          live[i].env.group.visible = visible;
+          if (visible) live[i].env.update(i === current ? (next < 0 ? local : 1) : 0, time);
+        }
+
         renderer.render(scene, camera);
+
+        // Adaptive resolution, sampled once a second (a stalled frame, e.g. a background tab, is ignored).
+        if (elapsed < 250) {
+          sampleFrames += 1;
+          sampleTime += elapsed;
+        }
+        if (time - sampleStart > 1000 && sampleFrames > 10) {
+          const average = sampleTime / sampleFrames;
+          if (average > 22 && dpr > minDpr) {
+            dpr = Math.max(minDpr, dpr - 0.15);
+            calmSamples = 0;
+            resize();
+          } else if (average < 17.5 && dpr < maxDpr) {
+            calmSamples += 1;
+            if (calmSamples >= 4) {
+              dpr = Math.min(maxDpr, dpr + 0.15);
+              calmSamples = 0;
+              resize();
+            }
+          } else {
+            calmSamples = 0;
+          }
+          sampleStart = time;
+          sampleFrames = 0;
+          sampleTime = 0;
+        }
       };
       render();
 
@@ -331,15 +321,18 @@ export function AetherCanvas() {
         trigger.kill();
         renderer.dispose();
         scene.traverse((object) => {
-          if (object instanceof THREE.Mesh || object instanceof THREE.Points) {
+          if (object instanceof THREE.Mesh || object instanceof THREE.Points || object instanceof THREE.LineSegments) {
             object.geometry.dispose();
+          }
+          if (object instanceof THREE.Mesh || object instanceof THREE.Points || object instanceof THREE.LineSegments || object instanceof THREE.Sprite) {
             const materials = Array.isArray(object.material) ? object.material : [object.material];
             materials.forEach((material) => material.dispose());
           }
         });
+        disposeShared();
       };
     } catch (error) {
-      canvas.parentElement?.setAttribute('data-failed', 'true');
+      wrapper.setAttribute('data-failed', 'true');
       if (import.meta.env.DEV) console.warn('AETHER WebGL renderer unavailable; keeping the original scene artwork.', error);
       return;
     }
@@ -348,6 +341,7 @@ export function AetherCanvas() {
   return (
     <div className="aether-world" aria-hidden="true">
       <canvas ref={canvasRef} className="aether-world__canvas" />
+      <div className="aether-world__scrim" />
       <div className="aether-world__grain" />
     </div>
   );

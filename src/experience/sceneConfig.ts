@@ -1,14 +1,17 @@
 import type { SceneDefinition, SceneId } from './types';
 
 /**
- * Initial blocking for the six-scene narrative.
+ * The six environments of one continuous world.
  *
- * Camera coordinates and density values are art-direction starting points.
- * They must be calibrated against real geometry and device profiling during
- * the Awakening scene implementation.
+ * Each environment is built around its own `origin`; camera poses are relative to it. The environments sit along a
+ * single path (descend from the sky, along a hall, out into daylight, into a library, up through the clouds), and
+ * `transition` shapes the camera flight from one into the next.
  *
- * `progress` ranges are fallbacks only: at runtime each scene's range is
- * measured from its `sectionId` element (see measureSceneRange).
+ * Copy sits on the left of every chapter, so compositions weight to the right. Projects is an ivory chapter with
+ * dark text, so Expeditions is the one bright, sunlit environment.
+ *
+ * `progress` ranges are fallbacks only: at runtime each scene's range is measured from its `sectionId` element
+ * (see measureSceneRange).
  */
 export const SCENES = [
   {
@@ -17,6 +20,8 @@ export const SCENES = [
     label: 'The Awakening',
     sectionId: 'home',
     progress: { start: 0, end: 0.16 },
+    origin: [0, 0, 0],
+    transition: { through: [0, -58, -40], haze: 0.045, hazeColor: '#9aabb6' },
     camera: {
       enter: { position: [0, 5.5, 22], target: [0, 2, 0], fov: 42 },
       exit: { position: [0, 4, 13], target: [0, 2.5, -4], fov: 38 },
@@ -35,9 +40,11 @@ export const SCENES = [
     label: 'The Identity',
     sectionId: 'about',
     progress: { start: 0.16, end: 0.31 },
+    origin: [0, -60, -200],
+    transition: { through: [1, -55.5, -300], haze: 0.06, hazeColor: '#050608' },
     camera: {
-      enter: { position: [0, 3.5, 15], target: [0, 2.5, 0], fov: 40 },
-      exit: { position: [2, 4, 9], target: [0, 2, -3], fov: 37 },
+      enter: { position: [0, 3.5, 15], target: [1.5, 3.5, -8], fov: 40 },
+      exit: { position: [1.5, 4.5, 6], target: [2, 4.5, -14], fov: 38 },
     },
     palette: {
       background: '#211D19',
@@ -53,9 +60,11 @@ export const SCENES = [
     label: 'The Arsenal',
     sectionId: 'skills',
     progress: { start: 0.31, end: 0.48 },
+    origin: [0, -60, -420],
+    transition: { through: [-2, -30, -560], haze: 0.07, hazeColor: '#fff1da' },
     camera: {
-      enter: { position: [0, 5, 17], target: [0, 2, 0], fov: 43 },
-      exit: { position: [-3, 5, 11], target: [0, 2, -4], fov: 39 },
+      enter: { position: [0, 5, 17], target: [3, 5.5, -4], fov: 43 },
+      exit: { position: [-2, 6, 9], target: [5, 6.5, -8], fov: 40 },
     },
     palette: {
       background: '#101B25',
@@ -71,17 +80,19 @@ export const SCENES = [
     label: 'The Expeditions',
     sectionId: 'projects',
     progress: { start: 0.48, end: 0.69 },
+    origin: [0, -20, -650],
+    transition: { through: [4, -14, -790], haze: 0.05, hazeColor: '#4a3346' },
     camera: {
-      enter: { position: [0, 8, 24], target: [0, 3, 0], fov: 46 },
-      exit: { position: [5, 6, 12], target: [0, 2, -8], fov: 40 },
+      enter: { position: [0, 8, 24], target: [0, 8.5, 0], fov: 46 },
+      exit: { position: [3, 10, -6], target: [1, 11, -50], fov: 42 },
     },
     palette: {
-      background: '#241B18',
+      background: '#E9D6BC',
       primary: '#B96C42',
       accent: '#D7B77A',
-      atmosphere: '#78604C',
+      atmosphere: '#E3C7A5',
     },
-    density: { foreground: 4, midground: 15, background: 28, particles: 420 },
+    density: { foreground: 4, midground: 15, background: 28, particles: 0 },
   },
   {
     id: 'chronicles',
@@ -89,9 +100,11 @@ export const SCENES = [
     label: 'The Chronicles',
     sectionId: 'journey',
     progress: { start: 0.69, end: 0.85 },
+    origin: [5, -20, -880],
+    transition: { through: [5, 55, -878], haze: 0.05, hazeColor: '#c3cbe0' },
     camera: {
-      enter: { position: [0, 4, 19], target: [0, 3, 0], fov: 41 },
-      exit: { position: [0, 9, 12], target: [0, 5, -5], fov: 36 },
+      enter: { position: [0, 4, 12], target: [0, 7, -6], fov: 44 },
+      exit: { position: [0, 18, 2], target: [0, 34, -6], fov: 40 },
     },
     palette: {
       background: '#191B27',
@@ -99,7 +112,7 @@ export const SCENES = [
       accent: '#6F7897',
       atmosphere: '#62657D',
     },
-    density: { foreground: 6, midground: 16, background: 26, particles: 320 },
+    density: { foreground: 6, midground: 16, background: 26, particles: 0 },
   },
   {
     id: 'ascension',
@@ -107,17 +120,18 @@ export const SCENES = [
     label: 'The Ascension',
     sectionId: 'contact',
     progress: { start: 0.85, end: 1 },
+    origin: [5, 120, -880],
     camera: {
-      enter: { position: [0, 7, 18], target: [0, 4, 0], fov: 40 },
-      exit: { position: [0, 16, 5], target: [0, 18, -10], fov: 34 },
+      enter: { position: [0, 7, 18], target: [3, 9, -2], fov: 40 },
+      exit: { position: [4, 20, -4], target: [9, 26, -40], fov: 36 },
     },
     palette: {
-      background: '#E7E1D3',
+      background: '#070A1C',
       primary: '#F0E9D9',
       accent: '#D7B77A',
-      atmosphere: '#A8C3D0',
+      atmosphere: '#3A3456',
     },
-    density: { foreground: 3, midground: 9, background: 20, particles: 180 },
+    density: { foreground: 3, midground: 9, background: 20, particles: 1200 },
   },
 ] as const satisfies readonly SceneDefinition[];
 

@@ -44,12 +44,25 @@ export interface ScenePalette {
   atmosphere: string;
 }
 
+/** The camera flight from this scene into the next one. */
+export interface SceneTransition {
+  /** World-space control point the flight bends through (quadratic Bézier). */
+  through: Vec3;
+  /** Extra fog density at the middle of the flight, hiding the void between environments. */
+  haze: number;
+  /** Colour the sky and fog pass through at the middle of the flight. */
+  hazeColor: string;
+}
+
 export interface SceneDefinition {
   id: SceneId;
   order: number;
   label: string;
   sectionId: string;
   progress: ProgressRange;
+  /** World-space origin of this environment; camera poses are relative to it. */
+  origin: Vec3;
+  transition?: SceneTransition;
   camera: {
     enter: CameraPose;
     exit: CameraPose;
