@@ -23,6 +23,7 @@ This slice uses Three.js directly rather than React Three Fiber. The portfolio a
 - Reduced-motion users retain the original experience and do not start the render loop.
 - Geometry/material resources, resize listeners, animation frame and ScrollTrigger instance are disposed on unmount.
 - Scroll progress is eased in the render loop to avoid a harsh camera response.
+- Because this phase implements only Awakening, the canvas fades away just after that scene's configured progress range; the existing section artwork remains visible for the later chapters until their 3D scenes are implemented.
 
 ## First-scene art direction
 
