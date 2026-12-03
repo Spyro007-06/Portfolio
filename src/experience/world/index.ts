@@ -1,6 +1,7 @@
 import type { SceneId } from '../types';
 import { createArsenal } from './arsenal';
 import { createAwakening } from './awakening';
+import { createExpeditions } from './expeditions';
 import { createIdentity } from './identity';
 import type { EnvironmentFactory } from './kit';
 
@@ -9,4 +10,5 @@ export const ENVIRONMENTS: Partial<Record<SceneId, EnvironmentFactory>> = {
   awakening: createAwakening,
   identity: createIdentity,
   arsenal: createArsenal,
+  expeditions: createExpeditions,
 };
