@@ -122,8 +122,8 @@ export const SCENES = [
     progress: { start: 0.85, end: 1 },
     origin: [5, 120, -880],
     camera: {
-      enter: { position: [0, 7, 18], target: [3, 9, -2], fov: 40 },
-      exit: { position: [4, 20, -4], target: [9, 26, -40], fov: 36 },
+      enter: { position: [0, 7, 18], target: [6, 10, -10], fov: 40 },
+      exit: { position: [6, 20, -6], target: [20, 29, -70], fov: 36 },
     },
     palette: {
       background: '#070A1C',
