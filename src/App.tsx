@@ -10,6 +10,7 @@ import { Pantheon } from './scenes/Pantheon';
 import { Ascent } from './scenes/Ascent';
 import { Gates } from './scenes/Gates';
 import { Footer } from './scenes/Footer';
+import { AetherCanvas } from './experience/AetherCanvas';
 
 // phones get the story cards; tablets and desktop keep the scrolling chapters
 const PHONE = '(max-width: 767.98px)';
@@ -36,6 +37,9 @@ export default function App() {
 
   if (phone) return <Story />;
 
+  const aetherPreview = new URLSearchParams(window.location.search).get('aether') === '1'
+    && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   return (
     <>
       <a className="skip" href="#about">
@@ -43,6 +47,7 @@ export default function App() {
       </a>
       <Nav />
       <Rail />
+      {aetherPreview && <AetherCanvas />}
       <main>
         <Hero />
         <Hall />
