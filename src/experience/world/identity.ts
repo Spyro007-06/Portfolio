@@ -1,12 +1,15 @@
 import * as THREE from 'three';
+import type { Vec3 } from '../types';
 import {
-  glowPoints, glowSprite, instanced, lightPool, lightShaft, scaled, seeded, shaftMaterial,
+  glowPoints, glowSprite, instanced, lightPool, lightShaft, mergeMeshes, scaled, seeded, shaftMaterial,
   type EnvironmentFactory, type Look, type Placement,
 } from './kit';
 
 /**
- * Identity — a monumental colonnaded hall. Warm stone, a coffered ceiling, and one shaft of daylight through an
- * oculus onto a dark monolith. The far apse arch is the doorway the camera leaves through.
+ * Identity — a monumental colonnaded hall. Fluted columns on moulded bases, pilasters and a gilded frieze on the
+ * walls, a coffered ceiling set with gold rosettes, and an inlaid marble floor that catches one shaft of daylight
+ * falling through the oculus onto a banded black monolith. Beyond the apse arch, a stair climbs into cold light:
+ * the doorway the camera leaves through.
  *
  * Local space: the hall runs from z = +22 (open end) to z = -62 (apse), x = ±13.5, ceiling at y = 19.
  */
@@ -30,6 +33,7 @@ const look: Look = {
   rimPos: [0, 10, -48],
   rimDistance: 70,
   exposure: 1.08,
+  envIntensity: 0.32,
   scrim: [18, 14, 10, 0, 0.6],
 };
 
@@ -37,6 +41,82 @@ const HALL_LENGTH = 84;
 const HALL_CENTER_Z = -20;
 // The oculus and monolith sit left of the aisle: this chapter's copy is on the right.
 const OCULUS = { x: -3, z: -8, radius: 3.5 };
+
+/** Inlaid marble: pale slabs, dark lozenges where four slabs meet, thin brass lines, faint veining. One tile. */
+function marbleFloorTexture() {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext('2d');
+  if (context) {
+    const random = seeded(77);
+    context.fillStyle = '#b9ab92';
+    context.fillRect(0, 0, size, size);
+    // Two slabs per tile, each subtly different.
+    ['#c2b59c', '#b3a58b'].forEach((tone, i) => {
+      context.fillStyle = tone;
+      context.fillRect(i * (size / 2), i * (size / 2), size / 2, size / 2);
+    });
+    context.globalAlpha = 0.18;
+    context.strokeStyle = '#6f6455';
+    for (let i = 0; i < 26; i += 1) {
+      context.lineWidth = 0.6 + random() * 1.6;
+      context.beginPath();
+      context.moveTo(random() * size, random() * size);
+      context.bezierCurveTo(random() * size, random() * size, random() * size, random() * size, random() * size, random() * size);
+      context.stroke();
+    }
+    context.globalAlpha = 1;
+    // A dark marble lozenge at the corner where four tiles meet, edged in brass.
+    const lozenge = (cx: number, cy: number, r: number) => {
+      context.beginPath();
+      context.moveTo(cx, cy - r);
+      context.lineTo(cx + r, cy);
+      context.lineTo(cx, cy + r);
+      context.lineTo(cx - r, cy);
+      context.closePath();
+    };
+    for (const [cx, cy] of [[0, 0], [size, 0], [0, size], [size, size]]) {
+      lozenge(cx, cy, size * 0.17);
+      context.fillStyle = '#2a2420';
+      context.fill();
+      context.lineWidth = 4;
+      context.strokeStyle = '#b08a4f';
+      context.stroke();
+    }
+    context.strokeStyle = '#a5824c';
+    context.lineWidth = 3;
+    context.strokeRect(1.5, 1.5, size - 3, size - 3);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+/** A column shaft: twenty flutes and a slight entasis (the swell a third of the way up). */
+function flutedShaft(height: number) {
+  const geometry = new THREE.CylinderGeometry(0.72, 0.82, height, 80, 12);
+  const position = geometry.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < position.count; i += 1) {
+    const x = position.getX(i);
+    const y = position.getY(i);
+    const z = position.getZ(i);
+    const radius = Math.hypot(x, z);
+    if (radius < 0.01) continue;
+    const angle = Math.atan2(z, x);
+    const t = y / height + 0.5;
+    const flute = 1 - 0.05 * Math.pow(0.5 + 0.5 * Math.cos(angle * 20), 2);
+    const entasis = 1 + 0.025 * Math.sin(Math.PI * Math.min(1, t * 1.4));
+    position.setX(i, x * flute * entasis);
+    position.setZ(i, z * flute * entasis);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
 
 export const createIdentity: EnvironmentFactory = ({ quality }) => {
   const group = new THREE.Group();
@@ -47,10 +127,12 @@ export const createIdentity: EnvironmentFactory = ({ quality }) => {
   const gold = new THREE.MeshStandardMaterial({ color: '#c9a064', roughness: 0.35, metalness: 0.85, emissive: '#5a3d18', emissiveIntensity: 0.25 });
   const box = new THREE.BoxGeometry(1, 1, 1);
 
-  // Polished floor with a long oxblood runner and gold inlay bands between the columns.
+  // Polished inlaid marble with a long oxblood runner and gold inlay bands between the columns.
+  const floorTexture = marbleFloorTexture();
+  floorTexture.repeat.set(27 / 6.75, (HALL_LENGTH + 4) / 6.75);
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(27, HALL_LENGTH + 4).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: '#3b342c', roughness: 0.3, metalness: 0.2 }),
+    new THREE.MeshStandardMaterial({ map: floorTexture, color: '#7d7263', roughness: 0.24, metalness: 0.08 }),
   );
   floor.position.set(0, 0, HALL_CENTER_Z);
   group.add(floor);
@@ -66,26 +148,36 @@ export const createIdentity: EnvironmentFactory = ({ quality }) => {
   const echini: Placement[] = [];
   const abaci: Placement[] = [];
   const inlays: Placement[] = [];
+  const mouldings: Placement[] = [];
   for (const z of columnZ) {
     for (const x of [-8.5, 8.5]) {
       bases.push({ position: [x, 0.45, z], scale: [2, 0.9, 2] });
       shafts.push({ position: [x, 7.4, z] });
       echini.push({ position: [x, 14.2, z] });
       abaci.push({ position: [x, 14.75, z], scale: [2.2, 0.5, 2.2] });
+      // Torus and scotia at the foot, a necking ring under the capital.
+      mouldings.push({ position: [x, 1.02, z], rotation: [Math.PI / 2, 0, 0], scale: [1.08, 1.08, 1.2] });
+      mouldings.push({ position: [x, 1.3, z], rotation: [Math.PI / 2, 0, 0], scale: [0.98, 0.98, 0.8] });
+      mouldings.push({ position: [x, 13.75, z], rotation: [Math.PI / 2, 0, 0], scale: [0.86, 0.86, 0.6] });
     }
     inlays.push({ position: [0, 0.02, z - 3], scale: [17, 0.02, 0.16] });
   }
-  group.add(instanced(box, stone, bases));
-  group.add(instanced(new THREE.CylinderGeometry(0.72, 0.82, 13, 20), new THREE.MeshStandardMaterial({ color: '#c2b294', roughness: 0.68, metalness: 0.05, flatShading: true }), shafts));
-  group.add(instanced(new THREE.CylinderGeometry(1.05, 0.72, 0.6, 20), stone, echini));
-  group.add(instanced(box, stone, abaci));
+  // Every plain stone block in the hall (bases, abaci, entablature, plinth, door posts) shares one draw call.
+  const stoneBlocks: Placement[] = [...bases, ...abaci];
+  group.add(instanced(flutedShaft(13), new THREE.MeshStandardMaterial({ color: '#c8b99c', roughness: 0.6, metalness: 0.04 }), shafts));
+  group.add(instanced(new THREE.CylinderGeometry(1.05, 0.72, 0.6, 24), stone, echini));
+  group.add(instanced(new THREE.TorusGeometry(0.82, 0.13, 8, 32), stone, mouldings));
   group.add(instanced(box, gold, inlays));
 
-  // Entablature, outer walls, wall niches and banners.
-  group.add(instanced(box, stone, [
+  // Entablature, outer walls with pilasters and a gilded frieze, wall niches and banners.
+  stoneBlocks.push(
     { position: [-8.5, 15.85, HALL_CENTER_Z], scale: [2.6, 1.7, HALL_LENGTH] },
     { position: [8.5, 15.85, HALL_CENTER_Z], scale: [2.6, 1.7, HALL_LENGTH] },
-  ]));
+  );
+  columnZ.forEach((z) => {
+    for (const side of [-1, 1]) stoneBlocks.push({ position: [side * 12.85, 9.5, z], scale: [0.5, 19, 1.4] });
+  });
+  const frieze: Placement[] = [-1, 1].map((side) => ({ position: [side * 12.75, 13.4, HALL_CENTER_Z] as Vec3, scale: [0.12, 0.5, HALL_LENGTH] as Vec3 }));
   group.add(instanced(box, darkStone, [
     { position: [-13.5, 9.5, HALL_CENTER_Z], scale: [1, 19, HALL_LENGTH] },
     { position: [13.5, 9.5, HALL_CENTER_Z], scale: [1, 19, HALL_LENGTH] },
@@ -125,10 +217,18 @@ export const createIdentity: EnvironmentFactory = ({ quality }) => {
   for (let z = 21; z >= -61; z -= 3) ribs.push({ position: [0, 18.6, z], scale: [26, 0.8, 0.45] });
   for (let x = -12; x <= 12; x += 3) ribs.push({ position: [x, 18.6, HALL_CENTER_Z], scale: [0.45, 0.8, HALL_LENGTH] });
   group.add(instanced(box, darkStone, ribs));
-  const oculusRing = new THREE.Mesh(new THREE.TorusGeometry(OCULUS.radius, 0.32, 10, 64), gold);
+  // A gold rosette sunk in each coffer, except where the oculus opens.
+  const rosettes: Placement[] = [];
+  for (let z = 19.5; z >= -59.5; z -= 3) {
+    for (let x = -10.5; x <= 10.5; x += 3) {
+      if (Math.hypot(x - OCULUS.x, z - OCULUS.z) < OCULUS.radius + 1.4) continue;
+      rosettes.push({ position: [x, 18.92, z] });
+    }
+  }
+  group.add(instanced(new THREE.CylinderGeometry(0.34, 0.22, 0.12, 12), gold, rosettes));
+  const oculusRing = new THREE.Mesh(new THREE.TorusGeometry(OCULUS.radius, 0.32, 10, 64));
   oculusRing.rotation.x = Math.PI / 2;
   oculusRing.position.set(OCULUS.x, 18.7, OCULUS.z);
-  group.add(oculusRing);
 
   // Daylight through the oculus: the shaft, its pool on the floor and the dust caught in it.
   const daylight = shaftMaterial('#ffdcaa', 0.7);
@@ -153,16 +253,25 @@ export const createIdentity: EnvironmentFactory = ({ quality }) => {
   dust.position.set(OCULUS.x, 0, OCULUS.z);
   group.add(dust);
 
-  // The monolith on its stepped plinth, circled by two slow gold halos.
-  group.add(instanced(box, stone, [
+  // The monolith on its stepped plinth: polished black marble bound by three gold bands, circled by two slow halos.
+  stoneBlocks.push(
     { position: [OCULUS.x, 0.25, OCULUS.z], scale: [5.4, 0.5, 5.4] },
     { position: [OCULUS.x, 0.75, OCULUS.z], scale: [4.2, 0.5, 4.2] },
     { position: [OCULUS.x, 1.25, OCULUS.z], scale: [3, 0.5, 3] },
-  ]));
+  );
   const monolith = new THREE.Mesh(
     new THREE.CylinderGeometry(0.85, 1.2, 7, 4),
-    new THREE.MeshStandardMaterial({ color: '#1f1c19', roughness: 0.22, metalness: 0.35 }),
+    new THREE.MeshStandardMaterial({ color: '#15130f', roughness: 0.14, metalness: 0.4 }),
   );
+  const bands = [2.3, 5.1, 7.6].map((y) => {
+    // The monolith tapers from 1.2 at its foot (y = 1.5) to 0.85 at its head (y = 8.5).
+    const radius = 1.2 - ((y - 1.5) / 7) * 0.35 + 0.04;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.12, 4));
+    band.rotation.y = Math.PI / 4;
+    band.position.set(OCULUS.x, y, OCULUS.z);
+    return band;
+  });
+  group.add(mergeMeshes([oculusRing, ...bands], gold));
   monolith.rotation.y = Math.PI / 4;
   monolith.position.set(OCULUS.x, 5, OCULUS.z);
   group.add(monolith);
@@ -202,10 +311,17 @@ export const createIdentity: EnvironmentFactory = ({ quality }) => {
   const arch = new THREE.Mesh(new THREE.TorusGeometry(6.9, 0.55, 12, 64, Math.PI), gold);
   arch.position.set(0, 8, -61);
   group.add(arch);
-  group.add(instanced(box, stone, [
+  stoneBlocks.push(
     { position: [-7.4, 4, -61], scale: [1.3, 8, 1.3] },
     { position: [7.4, 4, -61], scale: [1.3, 8, 1.3] },
-  ]));
+  );
+  group.add(instanced(box, stone, stoneBlocks));
+  group.add(instanced(box, gold, frieze));
+  // Beyond the arch, a broad stair climbs away into cold light.
+  group.add(instanced(box, darkStone, Array.from({ length: 14 }, (_, i) => ({
+    position: [0, 0.35 + i * 0.7, -66 - i * 1.6] as Vec3,
+    scale: [11, 0.7, 1.6] as Vec3,
+  }))));
   const beyond = glowSprite('#4f9fc0', 34, 0.35);
   beyond.position.set(0, 7, -92);
   group.add(beyond);

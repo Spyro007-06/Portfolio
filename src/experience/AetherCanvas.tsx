@@ -393,7 +393,11 @@ export function AetherCanvas() {
           }
           if (object instanceof THREE.Mesh || object instanceof THREE.Points || object instanceof THREE.LineSegments || object instanceof THREE.Sprite) {
             const materials = Array.isArray(object.material) ? object.material : [object.material];
-            materials.forEach((material) => material.dispose());
+            materials.forEach((material) => {
+              // Environment-owned textures (e.g. the hall's marble) go with their material; disposing twice is safe.
+              (material as THREE.MeshStandardMaterial).map?.dispose();
+              material.dispose();
+            });
           }
         });
         environment.dispose();
