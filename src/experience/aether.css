@@ -24,7 +24,7 @@
   mix-blend-mode: soft-light;
 }
 
-.aether-world__canvas[data-failed='true'] {
+.aether-world[data-failed='true'] {
   display: none;
 }
 
