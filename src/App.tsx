@@ -49,7 +49,15 @@ export default function App() {
     const fonts = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: AETHER_FONTS });
     fonts.onload = () => document.fonts?.ready.then(() => ScrollTrigger.refresh());
     document.head.append(fonts);
+    // Word-by-word intro paragraphs: a small chunk of its own, fetched only with the flag.
+    let undoWords: (() => void) | undefined;
+    let active = true;
+    void import('./experience/copyMotion').then(({ revealWords }) => {
+      if (active) undoWords = revealWords();
+    });
     return () => {
+      active = false;
+      undoWords?.();
       delete root.dataset.aether;
       fonts.remove();
     };

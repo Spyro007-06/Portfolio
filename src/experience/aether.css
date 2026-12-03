@@ -87,10 +87,26 @@
   letter-spacing: -0.005em;
 }
 
-/* Projects: a panel's text arrives earlier on its way to centre stage, so a reader who stops between two projects
-   still sees their titles and summaries instead of two blank cards. */
 @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  /* Projects: a panel's text arrives early on its way to centre stage, so a reader who stops between two projects
+     still sees both titles and summaries instead of two blank cards. Each line rises a little as it lands; the
+     title rises out of a mask at its own baseline. --a is the panel's closeness to centre (scenes/Pantheon.tsx). */
   :root[data-aether] .panel-text > * {
-    opacity: clamp(0, (var(--a, 0) - 0.25 - var(--i) * 0.04) * 3.2, 1);
+    --r: clamp(0, var(--a, 0) * 4 - var(--i) * 0.08, 1);
+    opacity: var(--r);
+    translate: 0 calc((1 - var(--r)) * 14px);
+  }
+  :root[data-aether] .panel-text > h3 {
+    translate: 0 calc((1 - var(--r)) * 100%);
+    clip-path: inset(-0.3em -0.3em calc((1 - var(--r)) * 100% - 0.3em) -0.3em);
+  }
+
+  /* Intro paragraphs arrive word by word: --p is the paragraph's own scrubbed opacity (experience/copyMotion.ts),
+     --w each word's place in it. Every word is fully shown once --p reaches 1. */
+  :root[data-aether] .is-split .aether-word {
+    --l: clamp(0, (var(--p, 1) - var(--w) * 0.6) / 0.4, 1);
+    display: inline-block;
+    opacity: var(--l);
+    translate: 0 calc((1 - var(--l)) * 0.42em);
   }
 }
