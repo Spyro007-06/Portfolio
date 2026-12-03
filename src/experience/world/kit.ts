@@ -25,6 +25,8 @@ export interface Look {
   rimPos: Vec3;
   rimDistance: number;
   exposure: number;
+  /** Strength of the soft studio reflections every standard material picks up (metals need something to reflect). */
+  envIntensity?: number;
   /** Soft wash behind the chapter copy, keeping it readable: RGB, then its opacity on the left and right edges. */
   scrim: readonly [r: number, g: number, b: number, left: number, right: number];
 }
@@ -314,6 +316,7 @@ export class LookState {
   rimPos = new THREE.Vector3();
   rimDistance = 0;
   exposure = 1;
+  envIntensity = 0.3;
   scrim: [number, number, number, number, number] = [0, 0, 0, 0, 0];
 
   static from(look: Look, origin: Vec3) {
@@ -336,6 +339,7 @@ export class LookState {
     state.rimPos.set(...look.rimPos).add(new THREE.Vector3(...origin));
     state.rimDistance = look.rimDistance;
     state.exposure = look.exposure;
+    state.envIntensity = look.envIntensity ?? 0.3;
     state.scrim = [...look.scrim];
     return state;
   }
@@ -364,7 +368,172 @@ export class LookState {
     this.rimPos.lerpVectors(a.rimPos, b.rimPos, t);
     this.rimDistance = mix(a.rimDistance, b.rimDistance);
     this.exposure = mix(a.exposure, b.exposure);
+    this.envIntensity = mix(a.envIntensity, b.envIntensity);
     for (let i = 0; i < 5; i += 1) this.scrim[i] = mix(a.scrim[i], b.scrim[i]);
     return this;
   }
+}
+
+/** Cheap deterministic 3D trig noise in about [-1, 1], for shaping procedural rock and terrain on the CPU. */
+function trigNoise(x: number, y: number, z: number, phase: number) {
+  return Math.sin(x * 5.1 + phase) * 0.45
+    + Math.sin(z * 4.7 - phase * 1.3) * 0.35
+    + Math.sin((x + z) * 9.3 + y * 7.1 + phase) * 0.15
+    + Math.sin(y * 13 + x * 3.3 - phase) * 0.1;
+}
+
+/**
+ * A floating island of unit size: a flat, weathered top (radius ≈ 1, at y ≈ 0) over a craggy, stratified underside
+ * that tapers into an inverted spire about 2.3 units deep. Faceted on purpose: it reads as cut stone at a distance.
+ */
+export function rockIsland(seed: number, colors: { top: THREE.ColorRepresentation; rock: THREE.ColorRepresentation; deep: THREE.ColorRepresentation }) {
+  const random = seeded(seed);
+  const phase = random() * 20;
+  const geometry = new THREE.IcosahedronGeometry(1, 4);
+  const position = geometry.attributes.position as THREE.BufferAttribute;
+  const top = new THREE.Color(colors.top);
+  const rock = new THREE.Color(colors.rock);
+  const deep = new THREE.Color(colors.deep);
+  const color = new THREE.Color();
+  const values: number[] = [];
+  for (let i = 0; i < position.count; i += 1) {
+    const x = position.getX(i);
+    const y = position.getY(i);
+    const z = position.getZ(i);
+    const n = trigNoise(x, y, z, phase);
+    let height: number;
+    let spread: number;
+    if (y > 0.22) {
+      height = n * 0.035;
+      spread = 1 + n * 0.06;
+      color.copy(top).multiplyScalar(0.92 + n * 0.1);
+    } else {
+      const depth = (0.22 - y) / 1.22;
+      // Ledges every few strata, so the cliff reads as layered stone rather than a smooth cone.
+      const ledge = Math.floor(depth * 7) / 7;
+      height = -depth * 2.3 + n * 0.12;
+      spread = Math.pow(1 - depth, 1.5) * (1 + n * 0.22) * (1 + (depth - ledge) * 0.35) + 0.02;
+      const band = Math.sin(depth * 26 + n * 2) * 0.5 + 0.5;
+      color.copy(rock).lerp(deep, Math.min(1, depth * 1.4)).multiplyScalar(0.82 + band * 0.24);
+    }
+    position.setXYZ(i, x * spread, height, z * spread);
+    values.push(color.r, color.g, color.b);
+  }
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(values, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/**
+ * A mountain range: a long ridge of sharp, eroded peaks, lit by the key light and faded by the fog into layered
+ * silhouettes. `width` runs along x, `depth` along z; the crest sits on z = 0.
+ */
+export function mountainRange(seed: number, options: { width: number; depth: number; height: number; low: THREE.ColorRepresentation; high: THREE.ColorRepresentation; segments?: number }) {
+  const random = seeded(seed);
+  const phase = random() * 50;
+  const segments = options.segments ?? 160;
+  const geometry = new THREE.PlaneGeometry(options.width, options.depth, segments, 18).rotateX(-Math.PI / 2);
+  const position = geometry.attributes.position as THREE.BufferAttribute;
+  const low = new THREE.Color(options.low);
+  const high = new THREE.Color(options.high);
+  const color = new THREE.Color();
+  const values: number[] = [];
+  for (let i = 0; i < position.count; i += 1) {
+    const x = position.getX(i);
+    const z = position.getZ(i);
+    const u = x / options.width;
+    // Ridged noise: sharp crests where the waves fold over.
+    let ridge = 0;
+    let amplitude = 1;
+    let frequency = 7;
+    for (let octave = 0; octave < 4; octave += 1) {
+      ridge += Math.pow(1 - Math.abs(Math.sin(u * frequency + phase * (octave + 1))), 2) * amplitude;
+      amplitude *= 0.48;
+      frequency *= 2.1;
+    }
+    const across = Math.exp(-Math.pow((z / options.depth) * 2.6, 2) * 2);
+    const height = options.height * (ridge / 1.9) * across * (0.75 + 0.25 * Math.sin(u * 3 + phase)) + (random() - 0.5) * 0.6;
+    position.setY(i, height);
+    color.copy(low).lerp(high, Math.min(1, Math.max(0, height / options.height)));
+    values.push(color.r, color.g, color.b);
+  }
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(values, 3));
+  geometry.computeVertexNormals();
+  return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }));
+}
+
+/**
+ * An ocean of cloud in one draw call: a horizontal sheet whose density, self-shadowing and drift come from fbm noise
+ * in world space, so neighbouring sheets and the camera's motion stay continuous. Fog fades it into the horizon.
+ * Animate `uniforms.uTime`.
+ */
+export function cloudSea(options: { size: number; scale: number; lit: THREE.ColorRepresentation; shade: THREE.ColorRepresentation; opacity: number; sun: readonly [x: number, z: number]; cover?: number }) {
+  const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
+    uTime: { value: 0 },
+    uScale: { value: options.scale },
+    uLit: { value: new THREE.Color(options.lit) },
+    uShade: { value: new THREE.Color(options.shade) },
+    uSun: { value: new THREE.Vector2(...options.sun).normalize() },
+    uOpacity: { value: options.opacity },
+    uCover: { value: options.cover ?? 0.34 },
+  }]);
+  const material = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: /* glsl */ `
+      varying vec2 vWorld;
+      #include <fog_pars_vertex>
+      void main() {
+        vec4 world = modelMatrix * vec4(position, 1.0);
+        vWorld = world.xz;
+        vec4 mvPosition = viewMatrix * world;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uScale;
+      uniform vec3 uLit;
+      uniform vec3 uShade;
+      uniform vec2 uSun;
+      uniform float uOpacity;
+      uniform float uCover;
+      varying vec2 vWorld;
+      #include <fog_pars_fragment>
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+      }
+      float fbm(vec2 p) {
+        float value = 0.0;
+        float amplitude = 0.5;
+        for (int i = 0; i < 5; i++) {
+          value += amplitude * noise(p);
+          p = p * 2.03 + vec2(1.7, 9.2);
+          amplitude *= 0.5;
+        }
+        return value;
+      }
+      void main() {
+        vec2 p = vWorld * uScale + vec2(uTime * 0.010, uTime * 0.004);
+        float density = fbm(p);
+        // Light from the sun's side: denser cloud a step towards the sun shades the cloud behind it.
+        float towardSun = fbm(p + uSun * 0.08);
+        float light = clamp((density - towardSun) * 5.0 + 0.6, 0.0, 1.0);
+        vec3 color = mix(uShade, uLit, light);
+        color = mix(color, uLit, smoothstep(0.62, 0.9, density) * 0.35);
+        float alpha = smoothstep(uCover, uCover + 0.36, density) * uOpacity;
+        gl_FragColor = vec4(color, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+    transparent: true,
+    depthWrite: false,
+    fog: true,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(options.size, options.size).rotateX(-Math.PI / 2), material);
+  return { mesh, uniforms };
 }

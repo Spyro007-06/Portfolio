@@ -43,11 +43,17 @@ export const QUALITY_PROFILES: Readonly<Record<QualityTier, QualityProfile>> = {
 /** Conservative starting tier. Runtime adaptation should use measured frame time and GPU capability. */
 export function getInitialQualityProfile(input: {
   isMobile: boolean;
+  /** Tablets and touch-first laptops: keep the world, lighten its density and resolution. */
+  isTablet?: boolean;
   prefersReducedMotion: boolean;
   hardwareConcurrency?: number;
 }): QualityProfile {
   if (input.isMobile || input.prefersReducedMotion) {
     return QUALITY_PROFILES.mobile;
+  }
+
+  if (input.isTablet) {
+    return QUALITY_PROFILES.balanced;
   }
 
   if (

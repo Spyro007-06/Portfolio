@@ -21,10 +21,10 @@ export const SCENES = [
     sectionId: 'home',
     progress: { start: 0, end: 0.16 },
     origin: [0, 0, 0],
-    transition: { through: [0, -58, -40], haze: 0.03, hazeColor: '#9aabb6' },
+    transition: { through: [0, -58, -40], haze: 0.03, hazeColor: '#5d7383', bank: 0 },
     camera: {
-      enter: { position: [0, 5.5, 22], target: [0, 2, 0], fov: 42 },
-      exit: { position: [0, 4, 13], target: [0, 2.5, -4], fov: 38 },
+      enter: { position: [-6, 15, 56], target: [-4, 8, -8], fov: 40 },
+      exit: { position: [-2, 12, 44], target: [7, 10, -8], fov: 36 },
     },
     palette: {
       background: '#101821',
@@ -41,7 +41,7 @@ export const SCENES = [
     sectionId: 'about',
     progress: { start: 0.16, end: 0.31 },
     origin: [0, -60, -200],
-    transition: { through: [1, -55.5, -300], haze: 0.06, hazeColor: '#050608' },
+    transition: { through: [1, -55.5, -300], haze: 0.06, hazeColor: '#050608', bank: 5 },
     camera: {
       enter: { position: [0, 3.5, 15], target: [1, 3.5, -8], fov: 40 },
       exit: { position: [0, 4.5, 10], target: [0.5, 5, -10], fov: 38 },
@@ -61,7 +61,7 @@ export const SCENES = [
     sectionId: 'skills',
     progress: { start: 0.31, end: 0.48 },
     origin: [0, -60, -420],
-    transition: { through: [-2, -30, -560], haze: 0.07, hazeColor: '#fff1da' },
+    transition: { through: [-2, -30, -560], haze: 0.07, hazeColor: '#fff1da', bank: -7 },
     camera: {
       enter: { position: [0, 5, 17], target: [4, 6, -6], fov: 43 },
       exit: { position: [-1, 6, 10], target: [6, 7, -12], fov: 40 },
@@ -81,7 +81,7 @@ export const SCENES = [
     sectionId: 'projects',
     progress: { start: 0.48, end: 0.69 },
     origin: [0, -20, -650],
-    transition: { through: [4, -14, -790], haze: 0.05, hazeColor: '#4a3346' },
+    transition: { through: [4, -14, -790], haze: 0.05, hazeColor: '#4a3346', bank: 4 },
     camera: {
       enter: { position: [0, 8, 24], target: [0, 8.5, 0], fov: 46 },
       exit: { position: [1.5, 9, -38], target: [0, 12, -90], fov: 42 },
@@ -101,10 +101,10 @@ export const SCENES = [
     sectionId: 'journey',
     progress: { start: 0.69, end: 0.85 },
     origin: [5, -20, -880],
-    transition: { through: [5, 55, -878], haze: 0.05, hazeColor: '#c3cbe0' },
+    transition: { through: [5, 55, -878], haze: 0.05, hazeColor: '#c3cbe0', bank: -3 },
     camera: {
-      enter: { position: [0, 4, 10], target: [0, 7, -6], fov: 44 },
-      exit: { position: [0, 18, 2], target: [0, 34, -6], fov: 40 },
+      enter: { position: [-7, 4, 9], target: [-6, 5, -6], fov: 44 },
+      exit: { position: [-7, 18, 3], target: [-3, 27, -6], fov: 40 },
     },
     palette: {
       background: '#191B27',
@@ -123,7 +123,7 @@ export const SCENES = [
     origin: [5, 120, -880],
     camera: {
       enter: { position: [0, 7, 18], target: [6, 10, -10], fov: 40 },
-      exit: { position: [6, 20, -6], target: [20, 29, -70], fov: 36 },
+      exit: { position: [6, 20, -6], target: [10, 29, -70], fov: 36 },
     },
     palette: {
       background: '#070A1C',

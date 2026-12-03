@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { ScrollTrigger } from '../lib/motion';
 import { SCENES } from './sceneConfig';
 import { getSceneProgress, lerp, measureSceneRange, smoothstep } from './progress';
@@ -43,6 +44,7 @@ export function AetherCanvas() {
     try {
       const quality = getInitialQualityProfile({
         isMobile: window.matchMedia('(max-width: 767.98px)').matches,
+        isTablet: window.matchMedia('(max-width: 1199.98px) and (pointer: coarse)').matches,
         prefersReducedMotion: reducedMotion,
         hardwareConcurrency: navigator.hardwareConcurrency,
       });
@@ -57,6 +59,18 @@ export function AetherCanvas() {
       renderer.shadowMap.enabled = false;
 
       const scene = new THREE.Scene();
+      // Soft studio reflections for every standard material: without something to reflect, metal reads as flat dark.
+      // Rendered on the GPU, so it is rebuilt (not re-uploaded) after a lost context is restored.
+      const buildEnvironment = () => {
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        const room = new RoomEnvironment();
+        const texture = pmrem.fromScene(room, 0.04).texture;
+        room.dispose();
+        pmrem.dispose();
+        return texture;
+      };
+      let environment = buildEnvironment();
+      scene.environment = environment;
       const fog = new THREE.FogExp2('#000000', 0.01);
       scene.fog = fog;
       const sky = createSky();
@@ -104,21 +118,38 @@ export function AetherCanvas() {
       window.addEventListener('resize', resize, { passive: true });
 
       let frame = 0;
-      // A lost context (GPU reset, driver crash) would leave a blank opaque layer over the original artwork.
+      // A lost context (GPU reset, driver crash) would leave a blank opaque layer over the original artwork, so hide
+      // the layer until the browser restores it; three.js rebuilds its GPU state itself and the loop resumes.
       const onContextLost = () => {
         window.cancelAnimationFrame(frame);
         wrapper.setAttribute('data-failed', 'true');
       };
+      const onContextRestored = () => {
+        environment.dispose();
+        environment = buildEnvironment();
+        scene.environment = environment;
+        wrapper.removeAttribute('data-failed');
+        lastTime = performance.now();
+        render();
+      };
       canvas.addEventListener('webglcontextlost', onContextLost);
+      canvas.addEventListener('webglcontextrestored', onContextRestored);
 
+      // The camera eases towards the scroll position. For the first moments after load it jumps there instead, so a
+      // reload half-way down the page (or a restored scroll position) opens on the right world, not a flight to it.
+      const mountedAt = performance.now();
       let targetProgress = 0;
       let currentProgress = 0;
+      const follow = (progress: number) => {
+        targetProgress = progress;
+        if (performance.now() - mountedAt < 1500) currentProgress = progress;
+      };
       const trigger = ScrollTrigger.create({
         trigger: document.documentElement,
         start: 0,
         end: () => ScrollTrigger.maxScroll(window) || 1,
         invalidateOnRefresh: true,
-        onUpdate: (self) => { targetProgress = self.progress; },
+        onUpdate: (self) => follow(self.progress),
       });
 
       // Ranges come from where each chapter really sits (re-measured after every refresh, once pins are placed).
@@ -129,12 +160,14 @@ export function AetherCanvas() {
         const viewport = canvas.clientHeight || window.innerHeight;
         live.forEach((item) => { item.range = measureSceneRange(item.def, maxScroll, viewport); });
         if (maxScroll > 0) fadeLength = viewport / maxScroll;
+        follow(trigger.progress);
       };
       measure();
       ScrollTrigger.addEventListener('refresh', measure);
 
       // Compile every environment's shaders now, so no transition stalls on a first-time compile.
       renderer.compile(scene, camera);
+      if (import.meta.env.DEV) Object.assign(window, { __aether: renderer });
 
       const blended = new LookState();
       const position = new THREE.Vector3();
@@ -144,6 +177,16 @@ export function AetherCanvas() {
       const via = new THREE.Vector3();
       const fromTarget = new THREE.Vector3();
       const toTarget = new THREE.Vector3();
+      const tangent = new THREE.Vector3();
+      const forward = new THREE.Vector3();
+      const along = new THREE.Quaternion();
+      const lookMatrix = new THREE.Matrix4();
+      const up = new THREE.Vector3(0, 1, 0);
+      // Gentler than smoothstep at both ends: the camera eases out of one world and settles into the next.
+      const smootherstep = (t: number) => {
+        const x = Math.min(1, Math.max(0, t));
+        return x * x * x * (x * (x * 6 - 15) + 10);
+      };
 
       const poseIn = (item: LiveScene, local: number) => {
         const { enter, exit } = item.def.camera;
@@ -204,12 +247,14 @@ export function AetherCanvas() {
           if (progress < following.range.start) {
             current = i;
             next = i + 1;
-            flight = smoothstep((progress - range.end) / Math.max(following.range.start - range.end, 1e-6));
+            flight = smootherstep((progress - range.end) / Math.max(following.range.start - range.end, 1e-6));
             break;
           }
         }
 
         const a = live[current];
+        let lean = 0;
+        let roll = 0;
         if (next < 0) {
           poseIn(a, local);
           blended.copy(a.look);
@@ -234,6 +279,11 @@ export function AetherCanvas() {
             .addScaledVector(via, 2 * u * flight)
             .addScaledVector(to, flight * flight);
           target.lerpVectors(fromTarget, toTarget, flight);
+          // Mid-flight the camera turns to face where it is travelling (down through cloud, up into the sky), and banks.
+          forward.subVectors(to, via);
+          tangent.subVectors(via, from).multiplyScalar(2 * u).addScaledVector(forward, 2 * flight);
+          lean = Math.sin(flight * Math.PI) * 0.4;
+          roll = Math.sin(flight * Math.PI) * THREE.MathUtils.degToRad(transition?.bank ?? 0);
 
           // Mid-flight the world thickens into this transition's own haze: cloud, shadow, light or dusk.
           blended.blend(a.look, b.look, flight);
@@ -244,8 +294,21 @@ export function AetherCanvas() {
           blended.skyBottom.lerp(a.hazeColor, veil * 0.75);
         }
 
+        // A slow, deterministic drift keeps the shot alive when the reader stops scrolling.
+        const seconds = time * 0.001;
+        position.x += Math.sin(seconds * 0.11) * 0.14;
+        position.y += Math.sin(seconds * 0.083 + 1.7) * 0.1;
         camera.position.copy(position);
         camera.lookAt(target);
+        if (lean > 0) {
+          camera.getWorldDirection(forward);
+          tangent.normalize().addScaledVector(forward, 0.8).normalize();
+          lookMatrix.lookAt(position, forward.addVectors(position, tangent), up);
+          along.setFromRotationMatrix(lookMatrix);
+          camera.quaternion.slerp(along, lean);
+        }
+        if (roll !== 0) camera.rotateZ(roll);
+        camera.rotateY(Math.sin(seconds * 0.071) * 0.0035);
         camera.updateProjectionMatrix();
 
         fog.color.copy(blended.fog);
@@ -268,6 +331,7 @@ export function AetherCanvas() {
         rim.position.copy(blended.rimPos);
         rim.distance = blended.rimDistance;
         renderer.toneMappingExposure = blended.exposure;
+        scene.environmentIntensity = blended.envIntensity;
 
         const [r, g, b, left, right] = blended.scrim;
         const rgb = `${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}`;
@@ -319,6 +383,7 @@ export function AetherCanvas() {
         window.cancelAnimationFrame(frame);
         window.removeEventListener('resize', resize);
         canvas.removeEventListener('webglcontextlost', onContextLost);
+        canvas.removeEventListener('webglcontextrestored', onContextRestored);
         ScrollTrigger.removeEventListener('refresh', measure);
         trigger.kill();
         renderer.dispose();
@@ -331,6 +396,7 @@ export function AetherCanvas() {
             materials.forEach((material) => material.dispose());
           }
         });
+        environment.dispose();
         disposeShared();
       };
     } catch (error) {

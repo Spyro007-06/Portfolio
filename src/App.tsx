@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react';
 import { Story } from './story/Story';
 import { ScrollTrigger, startSmoothScroll } from './lib/motion';
 import { Nav } from './components/Nav';
@@ -10,7 +10,10 @@ import { Pantheon } from './scenes/Pantheon';
 import { Ascent } from './scenes/Ascent';
 import { Gates } from './scenes/Gates';
 import { Footer } from './scenes/Footer';
-import { AetherCanvas } from './experience/AetherCanvas';
+
+// The 3D world (and three.js with it) only downloads for visitors who opt in with ?aether=1.
+const AetherCanvas = lazy(() => import('./experience/AetherCanvas').then((module) => ({ default: module.AetherCanvas })));
+const AETHER_FONTS = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600&display=swap';
 
 // phones get the story cards; tablets and desktop keep the scrolling chapters
 const PHONE = '(max-width: 767.98px)';
@@ -22,6 +25,9 @@ const onPhoneChange = (cb: () => void) => {
 
 export default function App() {
   const phone = useSyncExternalStore(onPhoneChange, () => matchMedia(PHONE).matches);
+  const aetherPreview = !phone
+    && new URLSearchParams(window.location.search).get('aether') === '1'
+    && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   useEffect(() => {
     const stop = startSmoothScroll();
@@ -35,10 +41,21 @@ export default function App() {
     };
   }, []);
 
-  if (phone) return <Story />;
+  // AETHER's own type system (see experience/aether.css); the chapters re-measure once its fonts have arrived.
+  useEffect(() => {
+    if (!aetherPreview) return;
+    const root = document.documentElement;
+    root.dataset.aether = '';
+    const fonts = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: AETHER_FONTS });
+    fonts.onload = () => document.fonts?.ready.then(() => ScrollTrigger.refresh());
+    document.head.append(fonts);
+    return () => {
+      delete root.dataset.aether;
+      fonts.remove();
+    };
+  }, [aetherPreview]);
 
-  const aetherPreview = new URLSearchParams(window.location.search).get('aether') === '1'
-    && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (phone) return <Story />;
 
   return (
     <>
@@ -47,7 +64,11 @@ export default function App() {
       </a>
       <Nav />
       <Rail />
-      {aetherPreview && <AetherCanvas />}
+      {aetherPreview && (
+        <Suspense fallback={null}>
+          <AetherCanvas />
+        </Suspense>
+      )}
       <main>
         <Hero />
         <Hall />

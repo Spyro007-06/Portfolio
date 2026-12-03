@@ -42,3 +42,55 @@
     display: none;
   }
 }
+
+/*
+ * AETHER typography: an editorial grotesque in place of the Codex serif, only while the AETHER world is on
+ * (html[data-aether], set with ?aether=1 on tablets and desktops). Same sizes and rhythm, re-tuned for a sans:
+ * tighter tracking on display lines, upright lead text instead of serif italics.
+ */
+:root[data-aether] {
+  --display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  --sans: 'Inter', system-ui, sans-serif;
+  font-feature-settings: 'ss01', 'cv11';
+}
+:root[data-aether] .hero-name {
+  font-weight: 700;
+  font-size: clamp(48px, min(6.9vw, 12.6vh), 122px);
+  letter-spacing: -0.035em;
+  line-height: 0.92;
+}
+:root[data-aether] .h2 {
+  font-weight: 600;
+  font-size: clamp(min(36px, 8.4vw), min(4.5vw, 8.2vh), 74px);
+  letter-spacing: -0.03em;
+  line-height: 0.98;
+}
+:root[data-aether] :is(.hero-line, .quote, .closing, .signature, .panel-tag, .milestone h3 em) {
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: -0.012em;
+}
+:root[data-aether] .hero-line {
+  font-size: clamp(19px, 1.55vw, 24px);
+  line-height: 1.42;
+}
+:root[data-aether] :is(.panel h3, .milestone h3) {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+:root[data-aether] .monogram {
+  font-weight: 700;
+  letter-spacing: -0.06em;
+}
+:root[data-aether] .body {
+  line-height: 1.65;
+  letter-spacing: -0.005em;
+}
+
+/* Projects: a panel's text arrives earlier on its way to centre stage, so a reader who stops between two projects
+   still sees their titles and summaries instead of two blank cards. */
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  :root[data-aether] .panel-text > * {
+    opacity: clamp(0, (var(--a, 0) - 0.25 - var(--i) * 0.04) * 3.2, 1);
+  }
+}

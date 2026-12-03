@@ -52,6 +52,8 @@ export interface SceneTransition {
   haze: number;
   /** Colour the sky and fog pass through at the middle of the flight. */
   hazeColor: string;
+  /** Camera roll at the middle of the flight, in degrees (positive banks to the left). */
+  bank?: number;
 }
 
 export interface SceneDefinition {

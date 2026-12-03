@@ -194,6 +194,8 @@ export const createChronicles: EnvironmentFactory = ({ quality }) => {
   // The armillary astrolabe, floating in the well beneath the oculus.
   const astrolabe = new THREE.Group();
   astrolabe.position.set(0, 21, CENTER_Z);
+  // Kept modest: it turns in the well beside the Journey copy, never behind it.
+  astrolabe.scale.setScalar(0.7);
   group.add(astrolabe);
   const armillary = [3.4, 4.2, 5].map((radius) => {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.07, 8, 160), brass);
