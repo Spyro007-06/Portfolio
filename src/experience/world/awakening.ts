@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../types';
 import {
-  cloudSea, getGlowTexture, glowPoints, instanced, lightShaft, mountainRange, rockIsland, scaled, seeded, shaftMaterial,
+  beam, cloudSea, getGlowTexture, glowPoints, instanced, lightShaft, mergeMeshes, mountainRange, rockIsland, scaled, seeded, shaftMaterial,
   type EnvironmentFactory, type Look, type Placement,
 } from './kit';
 
@@ -38,17 +38,6 @@ const look: Look = {
 
 const CITADEL = new THREE.Vector3(12, 6, -8);
 
-/** A beam's rotation that points its local +z from `from` to `to`, plus its length. */
-const beamHelper = new THREE.Object3D();
-function beam(from: Vec3, to: Vec3, thickness: number): Placement {
-  const start = new THREE.Vector3(...from);
-  const end = new THREE.Vector3(...to);
-  beamHelper.position.copy(start).lerp(end, 0.5);
-  beamHelper.lookAt(end);
-  const { x, y, z } = beamHelper.rotation;
-  return { position: beamHelper.position.toArray() as Vec3, rotation: [x, y, z], scale: [thickness, thickness, start.distanceTo(end)] };
-}
-
 export const createAwakening: EnvironmentFactory = ({ quality }) => {
   const group = new THREE.Group();
   const random = seeded(1337);
@@ -61,16 +50,19 @@ export const createAwakening: EnvironmentFactory = ({ quality }) => {
   const rock = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, flatShading: true });
   const islandShape = rockIsland(7, { top: '#8f9283', rock: '#8d8476', deep: '#353a45' });
 
-  // ── Background: three ranges of peaks breaking the cloud, stepping back into the dawn haze.
-  [
+  // ── Background: three ranges of peaks breaking the cloud, stepping back into the dawn haze (one draw call).
+  const ranges = [
     { z: -150, height: 30, low: '#1d2a36', high: '#6d7d87', seed: 11 },
     { z: -215, height: 50, low: '#22303c', high: '#8b8f8b', seed: 23 },
     { z: -290, height: 74, low: '#27333f', high: '#a29683', seed: 37 },
-  ].forEach((range) => {
+  ].map((range) => {
     const mesh = mountainRange(range.seed, { width: 640, depth: 70, height: range.height, low: range.low, high: range.high, segments: scaled(180, quality) });
     mesh.position.set(0, -12, range.z);
-    group.add(mesh);
+    return mesh;
   });
+  const rangeMaterial = ranges[0].material as THREE.Material;
+  ranges.slice(1).forEach((range) => (range.material as THREE.Material).dispose());
+  group.add(mergeMeshes(ranges, rangeMaterial));
 
   // ── The ocean of cloud: a dense lower deck and a thinner, faster upper layer that drifts across it.
   const lowerDeck = cloudSea({ size: 1100, scale: 0.034, lit: '#f2dcc2', shade: '#344b5e', opacity: 0.97, sun: [0.55, -1], cover: 0.24 });
@@ -80,13 +72,14 @@ export const createAwakening: EnvironmentFactory = ({ quality }) => {
   group.add(lowerDeck.mesh, upperDeck.mesh);
 
   // Soft cloud banks gathered around the islands' roots, so they rise out of the cloud instead of floating over it.
-  const bankMaterial = new THREE.SpriteMaterial({ map: getGlowTexture(), color: '#c9d3d9', transparent: true, opacity: 0.42, depthWrite: false });
-  ([[12, -3, -8, 34], [-15, 1, -44, 20], [31, -3, -26, 16], [-38, -2, -96, 30], [28, 4, -72, 22]] as const).forEach(([x, y, z, size]) => {
-    const bank = new THREE.Sprite(bankMaterial);
+  // Upright quads facing the camera's side of the world, merged into one draw call.
+  const bankMaterial = new THREE.MeshBasicMaterial({ map: getGlowTexture(), color: '#c9d3d9', transparent: true, opacity: 0.42, depthWrite: false });
+  group.add(mergeMeshes(([[12, -3, -8, 34], [-15, 1, -44, 20], [31, -3, -26, 16], [-38, -2, -96, 30], [28, 4, -72, 22]] as const).map(([x, y, z, size]) => {
+    const bank = new THREE.Mesh(new THREE.PlaneGeometry(1, 1));
     bank.position.set(x, y, z);
     bank.scale.set(size * 1.6, size * 0.55, 1);
-    group.add(bank);
-  });
+    return bank;
+  }), bankMaterial));
 
   // ── The archipelago: islands at every depth, each carrying a ruin or a far silhouette.
   const archipelago = new THREE.Group();
@@ -155,12 +148,12 @@ export const createAwakening: EnvironmentFactory = ({ quality }) => {
     { position: [0, 1.6, 0], scale: [5.4, 1.2, 5.4], rotation: [0, Math.PI / 8, 0] },
     { position: [0, 2.7, 0], scale: [3.4, 1, 3.4] },
   ]));
-  // Gold trim on each terrace edge.
-  [[1.0, 7.45], [2.2, 5.45], [3.2, 3.45]].forEach(([y, radius]) => {
-    const trim = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.07, 6, 64), gold);
+  // Gold trim on each terrace edge (merged with the rest of the citadel's gold below).
+  const goldParts = [[1.0, 7.45], [2.2, 5.45], [3.2, 3.45]].map(([y, radius]) => {
+    const trim = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.07, 6, 64));
     trim.rotation.x = Math.PI / 2;
     trim.position.y = y;
-    citadel.add(trim);
+    return trim;
   });
 
   // The ring colonnade and its entablature.
@@ -177,24 +170,21 @@ export const createAwakening: EnvironmentFactory = ({ quality }) => {
   entablature.position.y = 5.65;
   citadel.add(entablature);
 
-  // The keep, its cornice, dome, lantern and spire.
-  const keep = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.3, 10.4, 8).translate(0, 5.2, 0), marble);
+  // The keep, its cornice, dome, lantern and spire: static, so each material's parts are baked into one draw call.
+  const keep = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.3, 10.4, 8).translate(0, 5.2, 0));
   keep.position.y = 3.2;
-  citadel.add(keep);
-  const cornice = new THREE.Mesh(new THREE.TorusGeometry(2.12, 0.16, 6, 48), gold);
+  const cornice = new THREE.Mesh(new THREE.TorusGeometry(2.12, 0.16, 6, 48));
   cornice.rotation.x = Math.PI / 2;
   cornice.position.y = 13.6;
-  citadel.add(cornice);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(2.15, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2), gold);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(2.15, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2));
   dome.scale.y = 1.3;
   dome.position.y = 13.6;
-  citadel.add(dome);
-  const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 1.5, 8).translate(0, 0.75, 0), marble);
+  const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 1.5, 8).translate(0, 0.75, 0));
   lantern.position.y = 16.3;
-  citadel.add(lantern);
-  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.36, 3.6, 8).translate(0, 1.8, 0), gold);
+  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.36, 3.6, 8).translate(0, 1.8, 0));
   spire.position.y = 17.8;
-  citadel.add(spire);
+  citadel.add(mergeMeshes([keep, lantern], marble));
+  citadel.add(mergeMeshes([...goldParts, cornice, dome, spire], gold));
 
   // Four towers of differing heights on the lowest terrace, tied to the keep by flying beams.
   const towers: Placement[] = [];

@@ -1,12 +1,15 @@
 import * as THREE from 'three';
+import type { Vec3 } from '../types';
 import {
-  flowMaterial, glowPoints, glowSprite, instanced, lightShaft, scaled, seeded, shaftMaterial,
+  beam, flowMaterial, glowPoints, glowSprite, instanced, lightShaft, mergeMeshes, scaled, seeded, shaftMaterial,
   type EnvironmentFactory, type Look, type Placement,
 } from './kit';
 
 /**
- * Arsenal — a geometric energy forge. A field of obsidian hex pillars on a dark metal floor, gold-tipped spires on
- * the horizon, and a reactor core fed by conduits of travelling light, circled by rings and a helix of gold shards.
+ * Arsenal — a geometric energy forge. A field of stepped, collared hex pillars in brushed graphite, crossed by
+ * catwalks; gold-tipped spires and masts on the horizon; and an engineered reactor: a core held in a gunmetal
+ * containment cradle on struts above a finned, stepped pedestal, fed by conduits of travelling light, circled by
+ * rings and a helix of gold shards. Cyan is kept for energy only; everything built is metal.
  *
  * Local space: the core hangs at CORE, right of the Skills copy (which sits on the left).
  */
@@ -29,7 +32,8 @@ const look: Look = {
   rimIntensity: 120,
   rimPos: [-6, 9, -14],
   rimDistance: 50,
-  exposure: 1.15,
+  exposure: 1.06,
+  envIntensity: 0.55,
   scrim: [8, 14, 20, 0.78, 0],
 };
 
@@ -41,6 +45,11 @@ export const createArsenal: EnvironmentFactory = ({ quality }) => {
 
   const metal = new THREE.MeshStandardMaterial({ color: '#16222c', roughness: 0.32, metalness: 0.75, flatShading: true });
   const gold = new THREE.MeshStandardMaterial({ color: '#d7b77a', roughness: 0.3, metalness: 0.9, emissive: '#6b4f22', emissiveIntensity: 0.3 });
+  const gunmetal = new THREE.MeshStandardMaterial({ color: '#3a4651', roughness: 0.34, metalness: 1 });
+  // Pillars take their tone per instance (brushed graphite to blued steel), so the field never reads as one block.
+  const pillarMetal = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.38, metalness: 0.85, flatShading: true });
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  const machinery: Placement[] = [];
 
   // Dark metal floor with a faint engineering grid.
   const floor = new THREE.Mesh(
@@ -51,14 +60,17 @@ export const createArsenal: EnvironmentFactory = ({ quality }) => {
   group.add(floor);
   const grid = new THREE.GridHelper(160, 40, '#24485a', '#163040');
   (grid.material as THREE.LineBasicMaterial).transparent = true;
-  (grid.material as THREE.LineBasicMaterial).opacity = 0.45;
+  (grid.material as THREE.LineBasicMaterial).opacity = 0.22;
   grid.position.set(0, 0.02, -40);
   group.add(grid);
 
-  // Hex pillar field, taller with distance, leaving a clear corridor for the camera and the core.
+  // Hex pillar field, taller with distance, leaving a clear corridor for the camera and the core. Some pillars step
+  // in to a narrower upper tier; some carry a collar; a few tall ones are tied together by catwalks.
   const hex = new THREE.CylinderGeometry(1, 1, 1, 6).translate(0, 0.5, 0);
   const pillars: Placement[] = [];
   const caps: Placement[] = [];
+  const tall: Vec3[] = [];
+  const tones = ['#1a2530', '#202d39', '#16202a', '#26333f', '#1d2a2f'];
   const spacing = 3.4;
   const reach = Math.round(scaled(20, quality));
   for (let q = -reach; q <= reach; q += 1) {
@@ -70,12 +82,34 @@ export const createArsenal: EnvironmentFactory = ({ quality }) => {
       if (inCorridor || distance > 72 || random() < 0.18) continue;
       const height = 0.5 + Math.pow(random(), 3) * 9 + Math.max(0, distance - 14) * 0.16;
       const width = 0.82 + random() * 0.12;
-      pillars.push({ position: [x, 0, z], scale: [width, height, width], rotation: [0, Math.PI / 6, 0] });
-      if (random() < 0.16) caps.push({ position: [x, height + 0.02, z], scale: [width * 0.7, 0.05, width * 0.7], rotation: [0, Math.PI / 6, 0] });
+      const color = tones[Math.floor(random() * tones.length)];
+      const turn: Vec3 = [0, Math.PI / 6, 0];
+      pillars.push({ position: [x, 0, z], scale: [width, height, width], rotation: turn, color });
+      let top = height;
+      if (height > 2.5 && random() < 0.35) {
+        const upper = 0.6 + random() * height * 0.35;
+        pillars.push({ position: [x, height, z], scale: [width * 0.68, upper, width * 0.68], rotation: turn, color });
+        top += upper;
+      }
+      if (height > 3 && random() < 0.3) {
+        pillars.push({ position: [x, height * (0.45 + random() * 0.3), z], scale: [width * 1.07, 0.14, width * 1.07], rotation: turn, color: '#3b4854' });
+      }
+      if (top > 8 && distance < 40) tall.push([x, top, z]);
+      if (random() < 0.12) caps.push({ position: [x, top + 0.02, z], scale: [width * 0.5, 0.05, width * 0.5], rotation: turn });
     }
   }
-  group.add(instanced(hex, metal, pillars));
-  group.add(instanced(hex, new THREE.MeshStandardMaterial({ color: '#0b2a36', emissive: '#4fc8f0', emissiveIntensity: 1.6 }), caps));
+  group.add(instanced(hex, pillarMetal, pillars));
+  group.add(instanced(hex, new THREE.MeshStandardMaterial({ color: '#0b2a36', emissive: '#6fcfe8', emissiveIntensity: 0.9 }), caps));
+  // Catwalks between neighbouring tall pillars, just under their tops.
+  const catwalkLights: Vec3[] = [];
+  for (let i = 0; i < tall.length; i += 1) {
+    const [x, y, z] = tall[i];
+    const other = tall.find(([ox, , oz], j) => j > i && Math.hypot(ox - x, oz - z) > 4 && Math.hypot(ox - x, oz - z) < 9);
+    if (!other) continue;
+    const height = Math.min(y, other[1]) - 1.2;
+    machinery.push(beam([x, height, z], [other[0], height, other[2]], 0.7, 0.12));
+    catwalkLights.push([(x + other[0]) / 2, height - 0.15, (z + other[2]) / 2]);
+  }
 
   // Spires on the horizon, each tipped with a gold light.
   const spires: Placement[] = [];
@@ -88,7 +122,9 @@ export const createArsenal: EnvironmentFactory = ({ quality }) => {
     tips.push([x, height + 1.2, z]);
   }
   group.add(instanced(new THREE.CylinderGeometry(0, 1, 1, 4).translate(0, 0.5, 0), metal, spires));
-  group.add(glowPoints(tips, '#e8c27f', 5, 0.8));
+  // Masts rising from the spire tips, each lit at the top.
+  group.add(instanced(new THREE.CylinderGeometry(0.06, 0.12, 1, 6).translate(0, 0.5, 0), gunmetal, tips.map(([x, y, z]) => ({ position: [x, y - 1.6, z] as Vec3, scale: [1, 7, 1] as Vec3 }))));
+  group.add(glowPoints(tips.map(([x, y, z]) => [x, y + 5.6, z] as Vec3).concat(catwalkLights), '#e8c27f', 3.2, 0.75));
 
   // The reactor core.
   const core = new THREE.Group();
@@ -97,7 +133,7 @@ export const createArsenal: EnvironmentFactory = ({ quality }) => {
   core.add(new THREE.Mesh(new THREE.SphereGeometry(1.05, 32, 16), new THREE.MeshBasicMaterial({ color: '#e8fbff' })));
   const lattice = new THREE.Mesh(
     new THREE.IcosahedronGeometry(2.3, 1),
-    new THREE.MeshBasicMaterial({ color: '#7fdcff', wireframe: true, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: '#7fdcff', wireframe: true, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false }),
   );
   core.add(lattice);
   const frame = new THREE.LineSegments(
@@ -105,9 +141,9 @@ export const createArsenal: EnvironmentFactory = ({ quality }) => {
     new THREE.LineBasicMaterial({ color: '#d7b77a', transparent: true, opacity: 0.85 }),
   );
   core.add(frame);
-  const halo = glowSprite('#56c8f2', 17, 0.6);
+  const halo = glowSprite('#56c8f2', 17, 0.42);
   core.add(halo);
-  const ringMaterial = new THREE.MeshStandardMaterial({ color: '#0d2a36', emissive: '#59c9f0', emissiveIntensity: 1.3 });
+  const ringMaterial = new THREE.MeshStandardMaterial({ color: '#0d2a36', emissive: '#59c9f0', emissiveIntensity: 0.8 });
   const rings = [3.9, 4.6, 5.3].map((radius, i) => {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.045, 8, 160), i === 1 ? gold : ringMaterial);
     core.add(ring);
@@ -127,19 +163,47 @@ export const createArsenal: EnvironmentFactory = ({ quality }) => {
   }));
   core.add(shards);
 
-  // Its pedestal and the column of light that holds it up.
-  group.add(instanced(hex, gold, [
-    { position: [CORE.x, 0, CORE.z], scale: [3.4, 0.4, 3.4], rotation: [0, Math.PI / 6, 0] },
-    { position: [CORE.x, 0.4, CORE.z], scale: [2.6, 0.4, 2.6], rotation: [0, Math.PI / 6, 0] },
+  // The containment cradle: six gunmetal arcs standing around the core like the ribs of a gyroscope.
+  group.add(instanced(new THREE.TorusGeometry(4.5, 0.1, 6, 56, Math.PI), gunmetal, Array.from({ length: 6 }, (_, i) => ({
+    position: [CORE.x, CORE.y, CORE.z] as Vec3,
+    rotation: [0, (i / 6) * Math.PI, Math.PI / 2] as Vec3,
+  }))));
+
+  // The stepped pedestal: graphite tiers, a gold top, cooling fins round its foot, struts up to the cradle.
+  group.add(instanced(hex, gunmetal, [
+    { position: [CORE.x, 0, CORE.z], scale: [4.8, 0.3, 4.8], rotation: [0, Math.PI / 6, 0] },
+    { position: [CORE.x, 0.3, CORE.z], scale: [3.6, 0.35, 3.6], rotation: [0, Math.PI / 6, 0] },
   ]));
-  const beam = shaftMaterial('#7fdcff', 0.6);
-  const column = lightShaft(1.1, 1.8, CORE.y - 0.8, beam);
+  group.add(instanced(hex, gold, [
+    { position: [CORE.x, 0.65, CORE.z], scale: [2.6, 0.3, 2.6], rotation: [0, Math.PI / 6, 0] },
+  ]));
+  for (let i = 0; i < 24; i += 1) {
+    const angle = (i / 24) * Math.PI * 2;
+    machinery.push({ position: [CORE.x + Math.cos(angle) * 4.2, 1.05, CORE.z + Math.sin(angle) * 4.2], rotation: [0, -angle, 0], scale: [1.1, 1.5, 0.08] });
+  }
+  for (let i = 0; i < 4; i += 1) {
+    const angle = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    machinery.push(beam(
+      [CORE.x + Math.cos(angle) * 4, 0.6, CORE.z + Math.sin(angle) * 4],
+      [CORE.x + Math.cos(angle) * 3.1, CORE.y - 3.3, CORE.z + Math.sin(angle) * 3.1],
+      0.26,
+    ));
+  }
+  // Concentric field rings inlaid in the floor around the pedestal.
+  group.add(mergeMeshes([7, 9.5, 12.5].map((radius) => {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.04, 4, 120));
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(CORE.x, 0.03, CORE.z);
+    return ring;
+  }), new THREE.MeshStandardMaterial({ color: '#0d2a36', emissive: '#4fb8dc', emissiveIntensity: 0.55 })));
+  const columnLight = shaftMaterial('#7fdcff', 0.6);
+  const column = lightShaft(1.1, 1.8, CORE.y - 0.8, columnLight);
   column.position.set(CORE.x, CORE.y - 0.8, CORE.z);
   group.add(column);
 
   // Conduits: light travelling from the field into the core.
-  const cyanFlow = flowMaterial('#5fd4ff', 0.9, 0.32);
-  const goldFlow = flowMaterial('#f0c27a', 0.8, 0.22);
+  const cyanFlow = flowMaterial('#5fd4ff', 0.7, 0.32);
+  const goldFlow = flowMaterial('#f0c27a', 0.65, 0.22);
   [
     [-14, -30], [22, -26], [-6, -48], [28, -4], [-22, -10], [12, -52],
   ].forEach(([x, z], i) => {
@@ -160,6 +224,9 @@ export const createArsenal: EnvironmentFactory = ({ quality }) => {
     { position: [-5, 4, -11], rotation: [0.05, 1.1, -0.1] },
     { position: [7, 1, -12], rotation: [0.12, -1.3, 0.04] },
   ]);
+  // Catwalks, fins and struts share one instanced draw.
+  group.add(instanced(box, gunmetal, machinery));
+
   const slabRing = new THREE.Group();
   slabRing.position.copy(CORE).setY(5);
   slabRing.add(slabs);
@@ -181,7 +248,7 @@ export const createArsenal: EnvironmentFactory = ({ quality }) => {
       halo.scale.setScalar(16 + Math.sin(seconds * 1.7) * 1.2);
       cyanFlow.uniforms.uTime.value = seconds;
       goldFlow.uniforms.uTime.value = seconds;
-      beam.uniforms.uTime.value = seconds;
+      columnLight.uniforms.uTime.value = seconds;
     },
   };
 };

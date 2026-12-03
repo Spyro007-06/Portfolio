@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { QualityProfile } from '../quality';
 import type { SceneDefinition, Vec3 } from '../types';
 
@@ -536,4 +537,32 @@ export function cloudSea(options: { size: number; scale: number; lit: THREE.Colo
   });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(options.size, options.size).rotateX(-Math.PI / 2), material);
   return { mesh, uniforms };
+}
+
+/**
+ * Bakes static meshes that share one material into a single geometry, so they cost one draw call. Each mesh's own
+ * position, rotation and scale are baked in; the source geometries are disposed.
+ */
+export function mergeMeshes(meshes: readonly THREE.Mesh[], material: THREE.Material) {
+  const geometries = meshes.map((mesh) => {
+    mesh.updateMatrix();
+    const geometry = mesh.geometry.clone().applyMatrix4(mesh.matrix);
+    mesh.geometry.dispose();
+    return geometry;
+  });
+  const merged = mergeGeometries(geometries, false);
+  geometries.forEach((geometry) => geometry.dispose());
+  if (!merged) throw new Error('mergeMeshes: incompatible geometries');
+  return new THREE.Mesh(merged, material);
+}
+
+const beamHelper = new THREE.Object3D();
+/** A placement for a unit box (1 × 1 × 1) stretched into a beam from `from` to `to`. */
+export function beam(from: Vec3, to: Vec3, thickness: number, depth = thickness): Placement {
+  const start = new THREE.Vector3(...from);
+  const end = new THREE.Vector3(...to);
+  beamHelper.position.copy(start).lerp(end, 0.5);
+  beamHelper.lookAt(end);
+  const { x, y, z } = beamHelper.rotation;
+  return { position: beamHelper.position.toArray() as Vec3, rotation: [x, y, z], scale: [thickness, depth, start.distanceTo(end)] };
 }
