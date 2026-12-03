@@ -1,0 +1,278 @@
+.expertise__grid {
+  row-gap: 64px;
+}
+
+.expertise__intro {
+  grid-column: 1 / span 4;
+  align-self: start;
+  position: sticky;
+  top: calc(var(--nav-h) + 32px);
+}
+
+.expertise__title {
+  font-size: var(--step-4);
+  letter-spacing: -0.045em;
+  margin-bottom: 28px;
+}
+
+.expertise__title em {
+  display: block;
+  letter-spacing: -0.02em;
+}
+
+.legend {
+  margin-top: 40px;
+}
+
+.legend .label {
+  display: block;
+  margin-bottom: 14px;
+}
+
+.legend ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.legend__item {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 13px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: var(--step--1);
+  font-weight: 500;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out);
+}
+
+.legend__item:hover,
+.legend__item:focus-visible,
+.expertise:has(.skill[data-used~='finance']:hover) .legend__item[data-id='finance'],
+.expertise:has(.skill[data-used~='voice']:hover) .legend__item[data-id='voice'],
+.expertise:has(.skill[data-used~='goa']:hover) .legend__item[data-id='goa'],
+.expertise:has(.skill[data-used~='music']:hover) .legend__item[data-id='music'],
+.expertise:has(.skill[data-used~='placement']:hover) .legend__item[data-id='placement'],
+.expertise:has(.skill[data-used~='agri']:hover) .legend__item[data-id='agri'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ivory);
+}
+
+.expertise__groups {
+  grid-column: 6 / span 7;
+  display: grid;
+  gap: 56px;
+}
+
+.skill-group__head {
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--rule-strong);
+  font: inherit;
+}
+
+.skill {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 3fr);
+  gap: 6px var(--gutter);
+  align-items: baseline;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+/* Dimming lives on the row's children: GSAP reveals the row itself, and a CSS transition on the same property would fight it. */
+.skill > * {
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+
+/* The highlight is a band of recessed paper that wipes in from the left. */
+.skill::before {
+  content: '';
+  position: absolute;
+  inset: 0 -14px;
+  z-index: -1;
+  background: var(--ivory-2);
+  transform: scaleX(var(--hl, 0));
+  transform-origin: 0 50%;
+  transition: transform var(--dur-2) var(--ease-out);
+}
+
+.skill__name {
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  transition:
+    transform var(--dur-2) var(--ease-out),
+    opacity var(--dur-2) var(--ease-out);
+  transform: translateX(calc(var(--hl, 0) * 10px));
+}
+
+.skill__text {
+  color: var(--fg-2);
+  font-size: var(--step--1);
+  line-height: 1.5;
+}
+
+.skill__used {
+  justify-self: end;
+  text-align: right;
+  font-family: var(--font-display);
+  font-size: var(--step--2);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.5;
+  color: var(--accent);
+}
+
+.skill:hover,
+.expertise:has(.legend__item[data-id='finance']:is(:hover, :focus-visible)) .skill[data-used~='finance'],
+.expertise:has(.legend__item[data-id='voice']:is(:hover, :focus-visible)) .skill[data-used~='voice'],
+.expertise:has(.legend__item[data-id='goa']:is(:hover, :focus-visible)) .skill[data-used~='goa'],
+.expertise:has(.legend__item[data-id='music']:is(:hover, :focus-visible)) .skill[data-used~='music'],
+.expertise:has(.legend__item[data-id='placement']:is(:hover, :focus-visible)) .skill[data-used~='placement'],
+.expertise:has(.legend__item[data-id='agri']:is(:hover, :focus-visible)) .skill[data-used~='agri'] {
+  --hl: 1;
+}
+
+/* While a project is being inspected, everything it did not use steps back. */
+.expertise:has(.legend__item:is(:hover, :focus-visible)) .skill > * {
+  opacity: 0.35;
+}
+
+.expertise:has(.legend__item[data-id='finance']:is(:hover, :focus-visible)) .skill[data-used~='finance'] > *,
+.expertise:has(.legend__item[data-id='voice']:is(:hover, :focus-visible)) .skill[data-used~='voice'] > *,
+.expertise:has(.legend__item[data-id='goa']:is(:hover, :focus-visible)) .skill[data-used~='goa'] > *,
+.expertise:has(.legend__item[data-id='music']:is(:hover, :focus-visible)) .skill[data-used~='music'] > *,
+.expertise:has(.legend__item[data-id='placement']:is(:hover, :focus-visible)) .skill[data-used~='placement'] > *,
+.expertise:has(.legend__item[data-id='agri']:is(:hover, :focus-visible)) .skill[data-used~='agri'] > * {
+  opacity: 1 !important;
+}
+
+.toolkit {
+  margin-top: clamp(96px, 12vw, 180px);
+}
+
+.toolkit > .label {
+  display: block;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.toolkit__list {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+
+.tool {
+  display: grid;
+  gap: 4px;
+  padding: 28px 16px 24px 0;
+  border-right: 1px solid var(--rule);
+}
+
+.tool + .tool {
+  padding-left: 16px;
+}
+
+.tool:last-child {
+  border-right: 0;
+}
+
+.tool__mark {
+  width: 26px;
+  height: 26px;
+  margin-bottom: 22px;
+  fill: var(--fg);
+  transition:
+    fill var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--ease-out);
+}
+
+.tool:hover .tool__mark {
+  fill: var(--accent);
+  transform: translateY(-3px);
+}
+
+.tool__name {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: var(--step--1);
+  letter-spacing: -0.01em;
+}
+
+.tool__role {
+  font-size: var(--step--2);
+  color: var(--mute);
+}
+
+@media (max-width: 1023.98px) {
+  .expertise__intro {
+    position: static;
+    grid-column: 1 / -1;
+  }
+
+  .expertise__groups {
+    grid-column: 1 / -1;
+  }
+
+  .toolkit__list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .tool:nth-child(4n) {
+    border-right: 0;
+  }
+
+  .tool:nth-child(4n + 1) {
+    padding-left: 0;
+  }
+
+  .tool:nth-child(n + 5) {
+    border-top: 1px solid var(--rule);
+  }
+}
+
+@media (max-width: 599.98px) {
+  .skill {
+    grid-template-columns: 1fr;
+  }
+
+  .skill__used {
+    justify-self: start;
+    text-align: left;
+  }
+
+  .toolkit__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tool:nth-child(n) {
+    border-right: 1px solid var(--rule);
+    padding-left: 16px;
+    border-top: 0;
+  }
+
+  .tool:nth-child(2n) {
+    border-right: 0;
+  }
+
+  .tool:nth-child(2n + 1) {
+    padding-left: 0;
+  }
+
+  .tool:nth-child(n + 3) {
+    border-top: 1px solid var(--rule);
+  }
+}

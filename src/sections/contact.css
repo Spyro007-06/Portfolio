@@ -1,0 +1,220 @@
+.contact {
+  min-height: 100vh;
+  min-height: 100svh;
+  padding-bottom: clamp(64px, 10vh, 120px);
+}
+
+/* Contrast for the copy on the right, whatever the studio light is doing behind it. */
+.contact::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(270deg, rgb(16 17 20 / 0.82) 0%, rgb(16 17 20 / 0.55) 42%, rgb(16 17 20 / 0) 70%);
+  pointer-events: none;
+}
+
+.contact .wrap {
+  position: relative;
+}
+
+.contact__main {
+  grid-column: 6 / span 7;
+}
+
+.contact__title {
+  font-size: var(--step-5);
+  letter-spacing: -0.05em;
+  line-height: 0.95;
+}
+
+.contact__title > span {
+  display: block;
+}
+
+.contact__title em {
+  letter-spacing: -0.02em;
+}
+
+.contact__body {
+  max-width: 40ch;
+  margin-top: clamp(28px, 4vw, 44px);
+  color: var(--fg-2);
+}
+
+.contact__email {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-top: clamp(40px, 6vw, 72px);
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.contact__mail {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 0.6rem + 3vw, 3.25rem);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  transition: color var(--dur-2) var(--ease-out);
+}
+
+.contact__mail .icon {
+  width: 0.8em;
+  height: 0.8em;
+  stroke-width: 1.4;
+  transition: transform var(--dur-2) var(--ease-out);
+}
+
+.contact__mail:hover,
+.contact__mail:focus-visible {
+  color: var(--coral);
+}
+
+.contact__mail:hover .icon,
+.contact__mail:focus-visible .icon {
+  transform: translateX(6px) rotate(-45deg);
+}
+
+.contact__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--rule-strong);
+  font-family: var(--font-display);
+  font-size: var(--step--1);
+  font-weight: 500;
+  color: var(--fg-2);
+  transition:
+    color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out);
+}
+
+.contact__copy:hover,
+.contact__copy:focus-visible {
+  color: var(--fg);
+  box-shadow: inset 0 0 0 1px var(--fg);
+}
+
+.contact__copy .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.contact__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.contact__handle {
+  color: var(--mute);
+  font-weight: 400;
+  transition: color var(--dur-2) var(--ease-out);
+}
+
+.btn:hover .contact__handle,
+.btn:focus-visible .contact__handle {
+  color: rgb(16 17 20 / 0.7);
+}
+
+.contact__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px clamp(32px, 5vw, 72px);
+  margin-top: clamp(40px, 6vw, 64px);
+}
+
+.contact__facts dt {
+  margin-bottom: 6px;
+}
+
+.contact__facts dd {
+  font-family: var(--font-display);
+  font-size: var(--step--1);
+  font-weight: 500;
+}
+
+.contact__status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.contact__render {
+  display: none;
+}
+
+.footer {
+  position: relative;
+  background: var(--bg);
+  color: var(--fg-2);
+  font-size: var(--step--1);
+}
+
+.footer__inner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 32px;
+  padding-block: 28px 32px;
+  border-top: 1px solid var(--rule);
+}
+
+.footer__made {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: var(--step-1);
+  line-height: 1.2;
+  color: var(--fg);
+}
+
+/* Phones and portrait tablets stack, like the hero. */
+@media (max-width: 767.98px), (max-aspect-ratio: 23/20) {
+  .contact__main {
+    grid-column: 1 / -1;
+  }
+
+  .contact {
+    min-height: 0;
+    background: var(--ink);
+  }
+
+  .contact::before {
+    display: none;
+  }
+
+  .contact__render {
+    display: block;
+    grid-column: 1 / -1;
+    max-width: none;
+    margin: 0 calc(-1 * var(--margin)) 24px;
+  }
+
+  .contact__render img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: cover;
+    /* The studio light falls off into the page instead of ending at a hard edge. */
+    mask-image: radial-gradient(closest-side, #000 62%, transparent);
+  }
+}
+
+/* Portrait tablets: a centred still rather than a full-bleed one. */
+@media (min-width: 768px) and (max-aspect-ratio: 23/20) {
+  .contact__render {
+    width: min(100%, 640px);
+    margin-inline: auto;
+  }
+}
