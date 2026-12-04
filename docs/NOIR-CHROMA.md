@@ -301,3 +301,114 @@ the Playwright browser was locked by another session.
 - **Adaptive resolution:** it steps down when the average frame exceeds 21 ms. A display or browser capped at 30 Hz, such as Chrome's battery saver, will therefore always run at the 0.75 resolution floor, even when the GPU has headroom.
 - **Voice RAG plate on phones:** the plate is wide, so its labels are very small at 375 px. The same content is in the copy beside it.
 - **Boot:** tasks of up to about 240 ms remain during the studio boot. The poster covers the stage until it goes live.
+
+## 15. Phase 3 audit (2026-12-04)
+
+Findings before any change, from the code, the rendered pages and the project repositories:
+
+- **Projects showed a summary, not a case study.** None of the six said what problem it solved or how it worked under the hood, and only two had links.
+- **Wrong or missing project facts.**
+  - The AI Financial Agent was marked private, but its repository (`HackerRank-1`) is public.
+  - The music project had no name and no link, although it is Musify, with a live app and a public repository. The `musify-eta` deploy is a different, broken build: don't link it.
+  - "SIH Agri AI" is Bhoomi, Smart India Hackathon problem SIH26131.
+- **Expertise listed several skills twice.**
+  - JavaScript and Git appeared both in the skill groups and in the toolkit strip.
+  - Interactive UI overlapped UI / UX; Responsive design overlapped CSS; Animation overlapped Motion for React; Vibe coding overlapped AI coding tools and Rapid prototyping; REST APIs overlapped Frontend ↔ backend.
+  - The "used in" project names ran straight on from the descriptions on narrow screens.
+- **About repeated the hero.** It opened by restating "frontend developer and AI&DS student". Its two interest lists shared three items.
+- **Journey.**
+  - The education text repeated the section intro word for word.
+  - AHAL AI looked like any other entry.
+  - The certification's issuer read only "Verified".
+  - The projects entry listed four builds without saying where they came from.
+- **Contact.** GitHub and LinkedIn were small buttons beside the email. There is no résumé PDF, so the résumé button stays an email request.
+- **3D boot.**
+  - On a first visit (cold shader cache), the floor-reflection pass compiled every shader variant synchronously: a 1.8 s main-thread task, with the studio live after 9 s.
+  - Adaptive resolution was tied to 60 Hz (see section 14).
+
+## 16. What Phase 3 changed
+
+- **Case studies** (`content.ts` `Project`, `CaseStudy` in `Work.tsx`, `work.css`).
+  - Each project with verified detail now has *The problem*, *The approach* and *Under the hood*.
+  - An architecture rail draws its pipeline as numbered steps: horizontal from 900 px up, vertical below.
+  - Musify shows two real screens, captured signed-in from musify-adv.vercel.app on a 390 px phone viewport (`public/shots/`).
+  - Each case takes its plate's lead colour: coral, periwinkle, or HH Goa's yellow.
+  - The rail is drawn by a GSAP tween of `--rail` inside `matchMedia(MOTION)`; under reduced motion it is simply complete.
+  - Projects can carry several links: the first is the primary button and the plate's link, the others are text links.
+- **Sources for the case studies.**
+  - AI Financial Agent: the `HackerRank-1` README.
+  - Voice RAG: its README, without the README's "sub-50ms" or "enterprise-grade" claims.
+  - HH Goa 2026: both apps' manifests and routes.
+  - Musify: `Backend/RECOMMENDATIONS.md` and `ai.service.ts`.
+  - Bhoomi: its private repository, credited only to Tharun's verified part, the Flutter farmer app.
+  - The Placement Platform has no verified detail, so it gets no case study.
+- **Expertise.**
+  - Four groups: Frontend Engineering, AI Engineering, Development and Systems, Tools and Workflow. Each skill appears once (25 in all).
+  - The toolkit strip is gone. Its logos now sit beside the skill they name, in a slot every row keeps so the names align.
+  - Projects a skill was used in are separate tags under its description.
+  - Next.js, Python and Flutter were added because the project repositories show them in use. There are no percentages.
+- **About.**
+  - The lead now says where Tharun is: the second year of the degree, and his role at AHAL AI.
+  - The body says which problems he enjoys, without repeating the principles.
+  - Each interest is in one list only.
+- **Journey.**
+  - AHAL AI sits on its own panel, with a filled node and a "Current role" label. Dates, text and tags are unchanged.
+  - The projects entry names where each build came from: SIH26131, HackerRank Orchestrate (September edition), HH Goa 2026, and Musify. It claims participation only, no results.
+- **Contact.** GitHub and LinkedIn are full-width rows with large handles, under the email. The résumé request stays an email link.
+- **Studio.**
+  - `floorReflection().compile()` precompiles the render-target shader variants (no tone mapping, linear output) next to the main `compileAsync`. The transmission pass uses the same variants.
+  - Adaptive resolution is judged against the display's own frame period: the lower quartile of 16 rAF intervals, measured while the chunk loads, and never stricter than 60 Hz.
+
+## 17. Phase 3 verification (measured 2026-12-04)
+
+The pane could not be used for timing in this session, because the Claude window was covered (rAF at 1–2 fps,
+`document.hasFocus()` false). So the production build was measured with headless Chrome over CDP, using the scratch
+script `measure.mjs`. WebGL ran on the real GPU: *ANGLE (Intel Iris Xe, Direct3D11)*. The viewport was 1440×900 at
+DPR 1.25, and each run used a fresh profile, so the cold load also has a cold shader cache.
+
+| Desktop | Before (Phase 3 content, old boot) | After |
+|---|---|---|
+| Cold load: LCP / CLS | 2.46 s / 0.0007 | 1.50 s / 0.001 |
+| Cold load: longest task | 1,819 ms | 714 ms |
+| Cold load: studio live | 8.99 s | 4.88 s |
+| Warm load: LCP / longest task / studio live | 0.95 s / 389 ms / 3.04 s | 0.35 s / 257 ms / 1.78 s |
+| Hero scroll, p95 | 33.4 ms | 20.2 ms |
+| Gallery, first pass (18 s), p95 | 33.4 ms | 33.3 ms |
+| Gallery, second pass, p95 | 17.0 ms | 17.1 ms |
+| Finale scroll, p95 | 49.8 ms | 33.5 ms |
+
+A cold run with boot marks found where the time went:
+
+- The mirror pass took 2,516 ms before the fix and 98 ms after.
+- The first full render took 1,388 ms before and 345 ms after.
+- The remaining long task of about 550–700 ms also appears on the phone run, where no studio loads. It is the app's own start-up, not WebGL.
+
+**Phone, 375×812 at DPR 3 with touch emulated (no CPU throttling):**
+
+- Cold load: LCP 2.19 s, CLS 0, longest task 559 ms. Warm load: LCP 0.24 s.
+- The studio is never created.
+- Scroll p95 is 17.0–17.1 ms in every section.
+
+**Checks (Playwright, production build unless stated):**
+
+- Reduced motion (emulated): every case study, tag and rail is visible, with no reveals pending.
+- Keyboard: focus goes from the Musify primary button to its GitHub link, then to each screenshot. Each shows the coral focus ring, and focusing finishes any entrance still waiting.
+- Tablet, 768×1024: the case study is two columns, and the screens sit side by side under the text.
+- Phone, 390×844: the pipeline runs vertically, and nothing in any case study overflows.
+- Forty random jumps, then a reverse sweep: no errors.
+- Resize 1440 → 820 → 1440: the stage goes to the poster and back to live, and the canvas follows the viewport.
+- Refresh halfway down the Journey section: scroll is restored and the visible entries are revealed.
+- External links: GitHub (profile and four repositories) and the Musify app return 200. LinkedIn sends logged-out visitors to its sign-in wall, so the profile could not be confirmed.
+- `npx tsc -b`, `npx oxlint` and `npm test` (6 of 6) pass, and `npm run build` completes.
+
+**Not measured:** frame times in the pane, real phones, Safari and Firefox.
+
+## 18. Phase 3 known limitations
+
+- **First pass through Selected Work:** the plate entrances still drop frames (p95 33.3 ms). The first scroll into the finale is similar (p95 33.5 ms). Both settle to about 17 ms once played.
+- **Musify screens:** they are phone captures at 420×910, because the pane was too narrow for a sharp desktop capture.
+- **Bhoomi:** its repository is private, so the case study is the only public source, with no link.
+- **Placement Preparation Platform:** it has no verified stack or detail, so it has no case study.
+- **HH Goa 2026:** the repository's commits are by other accounts, so Tharun's part is not stated.
+- **AHAL AI:** there is no link. A public `AHAL-V2` repository exists, but its connection to AHAL AI is unverified.
+- **Certification:** the issuer is unknown. It reads "Verified certificate".

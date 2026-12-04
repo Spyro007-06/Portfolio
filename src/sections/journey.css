@@ -83,6 +83,33 @@
   box-shadow: inset 0 0 0 1.5px var(--coral);
 }
 
+/* The current role is set on its own panel, its node filled in. */
+.entry--featured {
+  --pad: clamp(22px, 3vw, 40px);
+  padding: var(--pad);
+  margin-bottom: clamp(56px, 8vw, 104px);
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+}
+
+.entry--featured::before {
+  top: calc(var(--pad) + 5px);
+  left: calc(-1 * clamp(28px, 3vw, 48px) - 5.5px);
+  background: var(--coral);
+}
+
+.entry__now {
+  color: var(--accent);
+}
+
+.entry__now::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
 .entry__when {
   display: flex;
   align-items: center;
