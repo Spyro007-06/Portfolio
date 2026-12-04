@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { DESKTOP, FINE_POINTER, STACKED, ScrollTrigger, prefersReducedMotion } from '../lib/motion';
+import { CHAPTER } from './choreography';
 import type { StageInput, Studio, Tier } from './studio';
 
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 /**
- * The fixed layer behind the hero and contact sections. It always shows a still render (the poster); on screens
+ * The fixed layer behind the hero, Selected Work and contact sections. It always shows a still render (the poster); on screens
  * that can afford it, the live studio is imported after load and fades in over it. Phones, reduced motion,
  * Save-Data and WebGL failures all keep the poster, and every word on the page stays HTML either way.
  */
@@ -15,32 +16,71 @@ export function Stage() {
   useEffect(() => {
     const stage = ref.current!;
     const canvas = stage.querySelector('canvas')!;
-    const hero = document.getElementById('top')!;
-    const contact = document.getElementById('contact')!;
+    const byId = (id: string) => document.getElementById(id)!;
+    const hero = byId('top');
+    const about = byId('about');
+    const work = byId('work');
+    const journey = byId('journey');
+    const contact = byId('contact');
     const contactPoster = stage.querySelector<HTMLImageElement>('.stage__poster--contact')!;
+    const plates = Array.from(work.querySelectorAll<HTMLElement>('.project__plate'));
 
-    const input: StageInput = { hero: 0, contact: 0, inContact: false, px: 0, py: 0 };
+    const input: StageInput = { chapter: CHAPTER.hero, hero: 0, work: 0, contact: 0, px: 0, py: 0, exhibits: [] };
     let studio: Studio | null = null;
     let booting = false;
-    let heroOn = true;
-    let contactOn = false;
+    const on = { hero: true, work: false, contact: false };
     const stacked = matchMedia(STACKED);
     const sync = () => {
-      stage.classList.toggle('is-contact', contactOn);
-      input.inContact = contactOn;
-      studio?.setActive((heroOn || contactOn) && !stacked.matches);
+      stage.classList.toggle('is-contact', input.chapter === CHAPTER.finale);
+      studio?.setActive((on.hero || on.work || on.contact) && !stacked.matches);
     };
 
+    // Chapter cuts sit at the middles of About and Journey, where an opaque section fills the screen.
+    const marks = { aboutMid: 0, journeyMid: 0, workTop: 0 };
+    const docTop = (el: Element) => el.getBoundingClientRect().top + window.scrollY;
+    const measure = () => {
+      const vh = window.innerHeight;
+      const vw = window.innerWidth;
+      marks.aboutMid = docTop(about) + about.offsetHeight / 2 - vh / 2;
+      marks.journeyMid = docTop(journey) + journey.offsetHeight / 2 - vh / 2;
+      marks.workTop = docTop(work);
+      // Layout boxes, not the plates' animated transforms: offsetWidth/Height ignore transforms, and plates are only
+      // ever clipped, never moved.
+      input.exhibits = plates.map((plate) => {
+        const r = plate.getBoundingClientRect();
+        const top = r.top + window.scrollY;
+        return {
+          id: plate.closest('.project')!.id.replace('work-', ''),
+          at: (top + plate.offsetHeight / 2 - vh / 2 - marks.workTop) / vh,
+          x: ((r.left + plate.offsetWidth / 2) / vw) * 2 - 1,
+          w: plate.offsetWidth / vw,
+          h: plate.offsetHeight / vh,
+        };
+      });
+    };
+    const sample = (y: number) => {
+      const chapter = y >= marks.journeyMid ? CHAPTER.finale : y >= marks.aboutMid ? CHAPTER.gallery : CHAPTER.hero;
+      input.work = (y - marks.workTop) / window.innerHeight;
+      if (chapter !== input.chapter) {
+        input.chapter = chapter;
+        sync();
+      }
+    };
+    const onRefresh = () => {
+      measure();
+      sample(window.scrollY);
+    };
+    ScrollTrigger.addEventListener('refresh', onRefresh);
+    onRefresh();
+
+    const toggle = (key: keyof typeof on) => (s: ScrollTrigger) => ((on[key] = s.isActive), sync());
     const triggers = [
+      ScrollTrigger.create({ start: 0, end: 'max', onUpdate: (s) => sample(s.scroll()) }),
       ScrollTrigger.create({ trigger: hero, start: 'top top', end: 'bottom top', onUpdate: (s) => (input.hero = s.progress) }),
       ScrollTrigger.create({ trigger: contact, start: 'top bottom', end: 'bottom bottom', onUpdate: (s) => (input.contact = s.progress) }),
-      ScrollTrigger.create({ trigger: hero, start: 'top bottom', end: 'bottom top', onToggle: (s) => ((heroOn = s.isActive), sync()) }),
-      ScrollTrigger.create({
-        trigger: contact,
-        start: 'top bottom',
-        end: 'bottom top',
-        onToggle: (s) => ((contactOn = s.isActive), sync()),
-      }),
+      ScrollTrigger.create({ trigger: hero, start: 'top bottom', end: 'bottom top', onToggle: toggle('hero') }),
+      ScrollTrigger.create({ trigger: work, start: 'top bottom', end: 'bottom top', onToggle: toggle('work') }),
+      ScrollTrigger.create({ trigger: contact, start: 'top bottom', end: 'bottom top', onToggle: toggle('contact') }),
       // The contact still is only fetched once someone is heading that way: two screens before it arrives.
       ScrollTrigger.create({
         trigger: contact,
@@ -74,6 +114,7 @@ export function Stage() {
         studio = created;
         if (import.meta.env.DEV) Object.assign(window, { __studio: studio });
         stage.classList.add('is-live');
+        performance.mark('studio:live'); // boot time, readable in DevTools' timings
         sync();
       } catch (error) {
         // No WebGL, a blocked context or a failed chunk: the poster simply stays.
@@ -117,6 +158,7 @@ export function Stage() {
       stacked.removeEventListener('change', onStacked);
       canvas.removeEventListener('webglcontextlost', onLost);
       canvas.removeEventListener('webglcontextrestored', onRestored);
+      ScrollTrigger.removeEventListener('refresh', onRefresh);
       triggers.forEach((t) => t.kill());
       studio?.dispose();
       studio = null;

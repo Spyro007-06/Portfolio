@@ -783,6 +783,12 @@ button {
   transition-delay: 0.4s;
 }
 
+/* While the live studio runs, Selected Work is set against its gallery wall instead of flat ink. Without it (reduced
+   motion, no WebGL, stacked layouts, a lost context) the section keeps its own background. */
+.stage.is-live ~ main .work {
+  background: transparent;
+}
+
 /* Stacked layouts (phones, portrait tablets) render no WebGL: in-flow renders inside the hero and contact replace it. */
 @media (max-width: 767.98px), (max-aspect-ratio: 23/20) {
   .stage {

@@ -50,17 +50,36 @@
 
 .project__plate {
   position: relative;
-  overflow: hidden;
   border-radius: 4px;
-  background: var(--graphite);
   transition: outline-color var(--dur-2) var(--ease-out);
   outline: 2px solid transparent;
   outline-offset: 8px;
 }
 
+/* Each plate hangs a little off the gallery wall: a soft shadow below it that deepens as its frame opens. */
+.project__plate::before {
+  content: '';
+  position: absolute;
+  inset: 6% 4% -1%;
+  border-radius: 4px;
+  box-shadow:
+    0 48px 90px -20px rgb(0 0 0 / 0.8),
+    0 14px 26px -10px rgb(0 0 0 / 0.55);
+  opacity: var(--lift, 1);
+  pointer-events: none;
+}
+
 .project__plate > a {
   display: block;
   height: 100%;
+}
+
+.plate-frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--graphite);
 }
 
 .plate-move {

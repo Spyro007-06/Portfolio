@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { work, type Project } from '../content';
+import { work, type Project, type ProjectId } from '../content';
 import { Icon } from '../components/Icon';
 import { FINE_POINTER, MOTION, gsap, revealLines, revealUp, useGSAP } from '../lib/motion';
 import { Plate } from './plates';
@@ -7,9 +7,11 @@ import './work.css';
 
 function ProjectEntry({ p, i }: { p: Project; i: number }) {
   const plate = (
-    <div className="plate-move">
-      <Plate id={p.id} />
-      <span className="plate-grain grain" />
+    <div className="plate-frame">
+      <div className="plate-move">
+        <Plate id={p.id} />
+        <span className="plate-grain grain" />
+      </div>
     </div>
   );
   return (
@@ -99,6 +101,39 @@ function ProjectEntry({ p, i }: { p: Project; i: number }) {
   );
 }
 
+/** After the frame opens, each plate assembles in its own way, in the terms of what it shows. */
+const SIGNATURES: Record<ProjectId, (q: (s: string) => Element[], tl: gsap.core.Timeline) => void> = {
+  // The month builds day by day; then the "buy today" month stands up in front of it.
+  finance: (q, tl) => tl.from(q('[data-anim="col"]'), { scaleY: 0, transformOrigin: '50% 100%', duration: 0.9, ease: 'expo.out', stagger: 0.022 }, 0.35),
+  // The question spreads from the microphone, the waveform swells from its centre, the indexes and ranked rows follow.
+  voice: (q, tl) =>
+    tl
+      .from(q('[data-anim="ring"]'), { x: -36, opacity: 0, duration: 1.2, ease: 'expo.out', stagger: 0.06 }, 0.3)
+      .from(q('[data-anim="bars"] rect'), { scaleY: 0, transformOrigin: '50% 50%', duration: 0.8, ease: 'expo.out', stagger: { each: 0.014, from: 'center' } }, 0.4)
+      .from(q('[data-anim="slab"]'), { y: -22, opacity: 0, duration: 0.9, ease: 'expo.out', stagger: 0.12 }, 0.7)
+      .from(q('[data-anim="row"]'), { x: -18, opacity: 0, duration: 0.8, ease: 'expo.out', stagger: 0.07 }, 0.9),
+  // The templates fan out from one stack; the profile frame turns into place over them.
+  goa: (q, tl) =>
+    tl
+      .from(q('[data-anim="fan"]'), { rotation: (_: number, el: Element) => -Number((el as HTMLElement).dataset.angle), transformOrigin: '50% 100%', y: 30, duration: 1.5, ease: 'expo.out', stagger: 0.08 }, 0.3)
+      .from(q('[data-anim="pfp"]'), { rotation: -50, scale: 0.7, opacity: 0, transformOrigin: '50% 50%', duration: 1.3, ease: 'expo.out' }, 0.6),
+  // The music rises behind the record, from the middle out; the loop closes around it.
+  music: (q, tl) =>
+    tl
+      .from(q('[data-anim="crown"] line'), { scaleY: 0, transformOrigin: '50% 100%', duration: 0.9, ease: 'expo.out', stagger: { each: 0.012, from: 'center' } }, 0.35)
+      .from(q('[data-anim="orbit"]'), { opacity: 0, duration: 1, ease: 'power2.out', stagger: 0.2 }, 0.6),
+  // Each step is set down after the one below it, then the climb is drawn across them.
+  placement: (q, tl) =>
+    tl
+      .from(q('[data-anim="rise"]'), { y: 70, opacity: 0, duration: 1.1, ease: 'expo.out', stagger: 0.16 }, 0.3)
+      .from(q('[data-anim="climb"]'), { opacity: 0, duration: 0.8 }, 0.95),
+  // The terrain builds up terrace by terrace; the pins drop onto it.
+  agri: (q, tl) =>
+    tl
+      .from(q('[data-anim="contour"]'), { y: 16, opacity: 0, duration: 0.9, ease: 'expo.out', stagger: 0.03 }, 0.3)
+      .from(q('[data-anim="pin"]'), { y: -34, opacity: 0, duration: 0.9, ease: 'back.out(2)', stagger: 0.12 }, 0.85),
+};
+
 export function Work() {
   const ref = useRef<HTMLElement>(null);
 
@@ -112,14 +147,19 @@ export function Work() {
         revealUp(q('.work__intro > *'), q('.work__intro')[0], { delay: 0.2 });
 
         q('.project').forEach((project: HTMLElement) => {
-          const plate = project.querySelector('.project__plate')!;
-          const move = project.querySelector('.plate-move')!;
-          // Masked reveal: the plate opens upward while the illustration settles from a closer crop.
+          const plate = project.querySelector<HTMLElement>('.project__plate')!;
+          const frame = plate.querySelector('.plate-frame')!;
+          const move = plate.querySelector('.plate-move')!;
+          const id = project.id.replace('work-', '') as ProjectId;
+          // Masked reveal: the frame opens upward and its shadow on the wall deepens with it, while the illustration
+          // settles from a closer crop and assembles in its own way.
           gsap.set(move, { scale: 1.06 }); // just enough overscan for the ±2.5% drift below
-          gsap
-            .timeline({ scrollTrigger: { trigger: plate, start: 'top 85%', once: true } })
-            .fromTo(plate, { clipPath: 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.5, ease: 'expo.inOut' })
-            .from(move, { scale: 1.4, duration: 2, ease: 'expo.out' }, 0.15);
+          const tl = gsap
+            .timeline({ scrollTrigger: { trigger: plate, start: 'top 85%', once: true }, onComplete: () => plate.classList.add('is-ready') })
+            .fromTo(frame, { clipPath: 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.5, ease: 'expo.inOut' })
+            .fromTo(plate, { '--lift': 0 }, { '--lift': 1, duration: 1.5, ease: 'expo.inOut' }, 0)
+            .from(move, { scale: 1.3, duration: 2, ease: 'expo.out' }, 0.15);
+          SIGNATURES[id]((sel) => Array.from(plate.querySelectorAll(sel)), tl);
           // Depth while passing: the illustration travels a little slower than its frame.
           gsap.fromTo(move, { yPercent: -2.5 }, { yPercent: 2.5, ease: 'none', scrollTrigger: { trigger: plate, start: 'top bottom', end: 'bottom top', scrub: true } });
 
@@ -140,6 +180,7 @@ export function Work() {
             y: gsap.quickTo(g, 'y', { duration: 0.9, ease: 'power3' }),
           }));
           const move = (event: PointerEvent) => {
+            if (!plate.classList.contains('is-ready')) return; // its layers are still assembling
             const r = plate.getBoundingClientRect();
             const nx = (event.clientX - r.left) / r.width - 0.5;
             const ny = (event.clientY - r.top) / r.height - 0.5;
