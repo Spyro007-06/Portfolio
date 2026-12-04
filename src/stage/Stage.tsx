@@ -5,6 +5,20 @@ import type { StageInput, Studio, Tier } from './studio';
 
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
+/** The display’s frame period: the lower quartile of 16 rAF intervals (about a quarter second), so a few slow boot frames don’t count. */
+const framePeriod = () =>
+  new Promise<number>((resolve) => {
+    const gaps: number[] = [];
+    let prev = 0;
+    const tick = (now: number) => {
+      if (prev) gaps.push(now - prev);
+      prev = now;
+      if (gaps.length < 16) requestAnimationFrame(tick);
+      else resolve(gaps.sort((a, b) => a - b)[4]);
+    };
+    requestAnimationFrame(tick);
+  });
+
 /**
  * The fixed layer behind the hero, Selected Work and contact sections. It always shows a still render (the poster); on screens
  * that can afford it, the live studio is imported after load and fades in over it. Phones, reduced motion,
@@ -107,9 +121,10 @@ export function Stage() {
       booting = true;
       const tier: Tier = matchMedia(DESKTOP).matches && (navigator.hardwareConcurrency ?? 8) > 4 ? 'high' : 'balanced';
       try {
-        const { createStudio } = await import('./studio');
+        const [{ createStudio }, period] = await Promise.all([import('./studio'), framePeriod()]);
         if (cancelled) return;
-        const created = await createStudio(canvas, input, tier);
+        if (import.meta.env.DEV) console.info(`Studio: display frame period ${period.toFixed(1)} ms`);
+        const created = await createStudio(canvas, input, tier, period);
         if (cancelled) return created.dispose();
         studio = created;
         if (import.meta.env.DEV) Object.assign(window, { __studio: studio });

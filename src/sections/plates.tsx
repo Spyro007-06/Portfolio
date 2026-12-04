@@ -521,7 +521,7 @@ function Goa() {
   );
 }
 
-/* 04 — Personalized Music Platform: a record on its platter with the music standing up behind it, inside the
+/* 04 — Musify: a record on its platter with the music standing up behind it, inside the
    personalisation loop that keeps it playing what you like. The loop passes behind the platter and in front of it. */
 function Music() {
   const cx = 350;
@@ -721,7 +721,7 @@ function Placement() {
   );
 }
 
-/* 06 — SIH Agri AI: terraced hills built up contour by contour over a field grid, with advisory pinned where it is
+/* 06 — Bhoomi: terraced hills built up contour by contour over a field grid, with advisory pinned where it is
    needed. A map you can stand things on, rather than a flat chart. */
 function Agri() {
   const rand = rng(23);

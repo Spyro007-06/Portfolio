@@ -192,6 +192,15 @@ function floorReflection(renderer: THREE.WebGLRenderer, scene: THREE.Scene, blur
   const clear = new THREE.Color();
   return {
     uniforms,
+    /** Programs drawn into a render target differ from the screen's (no tone mapping, linear output), and so would all
+     *  compile, blocking, in the first mirror pass: compile them ahead, in parallel. The transmission pass shares them. */
+    compile() {
+      mirror.layers.set(MIRROR_LAYER);
+      renderer.setRenderTarget(rt);
+      const ready = renderer.compileAsync(scene, mirror); // the variants are chosen synchronously, inside this call
+      renderer.setRenderTarget(null);
+      return ready;
+    },
     resize(width: number, height: number) {
       rt.setSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
       temp.setSize(rt.width, rt.height);
@@ -432,7 +441,11 @@ const breathe = () => new Promise<void>((resolve) => requestAnimationFrame(() =>
 const NEUTRAL = new THREE.Color('#f3f1ff');
 const TUNGSTEN = new THREE.Color('#ffd9b0');
 
-export async function createStudio(canvas: HTMLCanvasElement, input: StageInput, tier: Tier): Promise<Studio> {
+/**
+ * `period` is the display's measured frame period in ms. Load is judged against it, never more strictly than 60 Hz, so a
+ * screen capped at 30 Hz (battery saver) is not mistaken for an overloaded GPU and sent to the lowest resolution.
+ */
+export async function createStudio(canvas: HTMLCanvasElement, input: StageInput, tier: Tier, period = 1000 / 60): Promise<Studio> {
   const high = tier === 'high';
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: high, alpha: false, powerPreference: 'high-performance', stencil: false });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -523,6 +536,7 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
   // Resolution: start at the tier's ceiling, step down under sustained load and back up when there is headroom.
   const maxDpr = Math.min(window.devicePixelRatio || 1, high ? 1.75 : 1.25);
   const minDpr = Math.min(maxDpr, 0.75);
+  const budget = Math.max(period, 1000 / 60);
   let dpr = maxDpr;
   let width = 1;
   let height = 1;
@@ -661,7 +675,7 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
   // first scroll nor the first chapter change stalls.
   room.group.visible = gallery.group.visible = true;
   place(current, CHAPTER.hero, performance.now(), width, height);
-  await renderer.compileAsync(scene, camera);
+  await Promise.all([renderer.compileAsync(scene, camera), reflection.compile()]);
   await breathe();
   // compileAsync misses the passes' own programs (contact-shadow depth, mirror, shadow map); compile them one task
   // at a time here instead of in one long first frame.
@@ -709,11 +723,11 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
     }
     if (time - sampleStart > 1000 && samples > 10) {
       const avg = sampleTime / samples;
-      if (avg > 21 && dpr > minDpr) {
+      if (avg > budget * 1.26 && dpr > minDpr) {
         dpr = Math.max(minDpr, dpr - 0.15);
         calm = 0;
         resize();
-      } else if (avg < 17.5 && dpr < maxDpr) {
+      } else if (avg < budget * 1.05 && dpr < maxDpr) {
         calm += 1;
         if (calm >= 4) {
           dpr = Math.min(maxDpr, dpr + 0.15);

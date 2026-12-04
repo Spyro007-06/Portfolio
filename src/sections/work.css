@@ -189,9 +189,32 @@
   line-height: 1.6;
 }
 
-.project__cta,
+.project__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 28px;
+  margin-top: 28px;
+}
+
+.project__more {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: var(--step--1);
+  background-size: 100% 1px;
+}
+
+.project__more:hover,
+.project__more:focus-visible {
+  color: var(--accent);
+}
+
 .project__note {
   margin-top: 28px;
+}
+
+.project__links + .project__note {
+  margin-top: 16px;
 }
 
 .project__note {
@@ -205,6 +228,259 @@
 .project__note .icon {
   width: 16px;
   height: 16px;
+}
+
+/* ---------- the case study ---------- */
+
+/* Each project's case study takes its plate's lead colour. */
+.project--finance,
+.project--music {
+  --tone: var(--coral);
+}
+
+.project--voice,
+.project--placement,
+.project--agri {
+  --tone: var(--peri);
+}
+
+.project--goa {
+  --tone: #f7d117; /* the event's yellow, as in its plate */
+}
+
+.case {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--gutter);
+  row-gap: clamp(44px, 5vw, 72px);
+  margin-top: clamp(20px, 3vw, 44px);
+  padding-top: clamp(28px, 3vw, 40px);
+  border-top: 1px solid var(--rule);
+}
+
+.case__text {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px var(--gutter);
+  align-items: start;
+}
+
+.case__block dt {
+  margin-bottom: 14px;
+  color: var(--tone);
+}
+
+.case__details {
+  display: grid;
+  gap: 12px;
+  font-size: var(--step--1);
+  line-height: 1.55;
+  color: var(--fg-2);
+}
+
+.case__details li {
+  position: relative;
+  padding-left: 20px;
+}
+
+.case__details li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.78em;
+  width: 9px;
+  height: 1px;
+  background: var(--tone);
+}
+
+.case__role {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  font-size: var(--step--1);
+  color: var(--fg);
+}
+
+/* With real screens: the text two-up in eight columns, the phones in the last four. */
+.case--shots .case__text {
+  grid-column: 1 / span 8;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.case--shots .case__block:nth-child(3) {
+  grid-column: 1 / -1;
+}
+
+.case__shots {
+  grid-column: 9 / span 4;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gutter);
+  align-items: start;
+}
+
+.shot__frame {
+  display: block;
+  overflow: hidden;
+  border-radius: clamp(12px, 1.4vw, 20px);
+  background: var(--ink-2);
+  box-shadow:
+    0 0 0 1px var(--rule-strong),
+    0 30px 60px -24px rgb(0 0 0 / 0.85);
+}
+
+.shot__frame img {
+  width: 100%;
+  height: auto;
+}
+
+.shot__frame:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
+.shot figcaption {
+  margin-top: 12px;
+}
+
+/* The architecture: a rail with one node per stage. */
+.arch {
+  grid-column: 1 / -1;
+}
+
+.arch > figcaption {
+  margin-bottom: 22px;
+}
+
+.arch__steps {
+  --rail: 1;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: var(--gutter);
+  padding-top: 30px;
+}
+
+.arch__steps::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--tone);
+  opacity: 0.5;
+  transform: scaleX(var(--rail));
+  transform-origin: 0 50%;
+}
+
+.arch__step {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.arch__step::before {
+  content: '';
+  position: absolute;
+  top: -30px;
+  left: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1.5px var(--tone);
+}
+
+.arch__step:first-child::before {
+  background: var(--tone);
+}
+
+.arch__n {
+  font-family: var(--font-display);
+  font-size: var(--step--2);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+  color: var(--tone);
+}
+
+.arch__name {
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--fg);
+}
+
+.arch__detail {
+  font-size: var(--step--1);
+  line-height: 1.45;
+  color: var(--mute);
+}
+
+@media (max-width: 1023.98px) {
+  .case__text,
+  .case--shots .case__text {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .case__block:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+
+  .case__shots {
+    grid-column: 1 / -1;
+    width: min(100%, 520px);
+  }
+}
+
+/* Narrower than this, the pipeline runs down the page instead of across it. */
+@media (max-width: 899.98px) {
+  .arch__steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+    padding: 0 0 0 32px;
+  }
+
+  .arch__steps::before {
+    top: 6px;
+    bottom: 6px;
+    left: 5px;
+    right: auto;
+    width: 1px;
+    height: auto;
+    transform: scaleY(var(--rail));
+    transform-origin: 50% 0;
+  }
+
+  .arch__step {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 2px;
+    align-items: baseline;
+  }
+
+  .arch__step::before {
+    top: 0.45em;
+    left: -32px;
+  }
+
+  .arch__detail {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .case__text,
+  .case--shots .case__text {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* ---------- six compositions (desktop) ---------- */

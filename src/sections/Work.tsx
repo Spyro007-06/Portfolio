@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, type CSSProperties } from 'react';
 import { work, type Project, type ProjectId } from '../content';
 import { Icon } from '../components/Icon';
 import { FINE_POINTER, MOTION, gsap, revealLines, revealUp, useGSAP } from '../lib/motion';
@@ -6,6 +6,7 @@ import { Plate } from './plates';
 import './work.css';
 
 function ProjectEntry({ p, i }: { p: Project; i: number }) {
+  const primary = p.links?.[0];
   const plate = (
     <div className="plate-frame">
       <div className="plate-move">
@@ -18,9 +19,9 @@ function ProjectEntry({ p, i }: { p: Project; i: number }) {
     <li className={`project project--${p.id}`} id={`work-${p.id}`}>
       <article className="grid project__grid" aria-labelledby={`work-${p.id}-title`}>
         <div className="project__plate">
-          {p.link ? (
+          {primary ? (
             // Mouse shortcut to the same destination as the labelled link below; kept out of the tab order.
-            <a href={p.link.href} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden="true" data-cursor="View source">
+            <a href={primary.href} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden="true" data-cursor={primary.href.includes('github.com') ? 'View source' : 'Open app'}>
               {plate}
             </a>
           ) : (
@@ -83,21 +84,103 @@ function ProjectEntry({ p, i }: { p: Project; i: number }) {
                 </div>
               )}
             </dl>
-            {p.link ? (
-              <a className="btn btn--ghost project__cta" href={p.link.href} target="_blank" rel="noopener noreferrer" data-magnetic>
-                {p.link.label} <Icon name="external" />
-                <span className="visually-hidden"> (opens in a new tab)</span>
-              </a>
-            ) : (
+            {p.links && (
+              <div className="project__links">
+                {p.links.map((l, n) => (
+                  <a
+                    key={l.href}
+                    className={n === 0 ? 'btn btn--ghost project__cta' : 'ulink project__more'}
+                    href={l.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-magnetic={n === 0 || undefined}
+                  >
+                    {l.label} {n === 0 ? <Icon name="external" /> : <span aria-hidden="true">↗</span>}
+                    <span className="visually-hidden"> (opens in a new tab)</span>
+                  </a>
+                ))}
+              </div>
+            )}
+            {p.note && (
               <p className="project__note">
-                <Icon name="lock" />
+                {!p.links && <Icon name="lock" />}
                 {p.note}
               </p>
             )}
           </div>
         </div>
+
+        <CaseStudy p={p} />
       </article>
     </li>
+  );
+}
+
+/** The case study under each project: the problem, the approach, what is under the hood, the architecture and,
+ *  where they exist, real screens. Renders nothing for a project with no verified detail to tell. */
+function CaseStudy({ p }: { p: Project }) {
+  if (!p.problem && !p.arch && !p.shots) return null;
+  return (
+    <div className={`case${p.shots ? ' case--shots' : ''}`}>
+      <dl className="case__text">
+        {p.problem && (
+          <div className="case__block">
+            <dt className="label">The problem</dt>
+            <dd className="body">{p.problem}</dd>
+          </div>
+        )}
+        {p.approach && (
+          <div className="case__block">
+            <dt className="label">The approach</dt>
+            <dd className="body">{p.approach}</dd>
+          </div>
+        )}
+        {p.details && (
+          <div className="case__block">
+            <dt className="label">Under the hood</dt>
+            <dd>
+              <ul className="case__details">
+                {p.details.map((d) => (
+                  <li key={d}>{d}</li>
+                ))}
+              </ul>
+              {p.role && <p className="case__role">{p.role}</p>}
+            </dd>
+          </div>
+        )}
+      </dl>
+
+      {p.shots && (
+        <div className="case__shots">
+          {p.shots.map((s) => (
+            <figure className="shot" key={s.src}>
+              <a className="shot__frame" href={s.src} target="_blank" rel="noopener noreferrer">
+                <img src={s.src} alt={s.alt} width={s.width} height={s.height} loading="lazy" decoding="async" />
+                <span className="visually-hidden"> (full-size screenshot, opens in a new tab)</span>
+              </a>
+              <figcaption className="label">{s.caption}</figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
+
+      {p.arch && (
+        <figure className="arch">
+          <figcaption className="label">{p.arch.label}</figcaption>
+          <ol className="arch__steps" style={{ '--n': p.arch.steps.length } as CSSProperties}>
+            {p.arch.steps.map((s, n) => (
+              <li className="arch__step" key={s.name}>
+                <span className="arch__n" aria-hidden="true">
+                  {String(n + 1).padStart(2, '0')}
+                </span>
+                <span className="arch__name">{s.name}</span>
+                <span className="arch__detail">{s.detail}</span>
+              </li>
+            ))}
+          </ol>
+        </figure>
+      )}
+    </div>
   );
 }
 
@@ -162,6 +245,14 @@ export function Work() {
           SIGNATURES[id]((sel) => Array.from(plate.querySelectorAll(sel)), tl);
           // Depth while passing: the illustration travels a little slower than its frame.
           gsap.fromTo(move, { yPercent: -2.5 }, { yPercent: 2.5, ease: 'none', scrollTrigger: { trigger: plate, start: 'top bottom', end: 'bottom top', scrub: true } });
+
+          // The case study arrives a group at a time (on a phone it is several screens tall); the architecture's rail is
+          // drawn through its steps as they land.
+          project.querySelectorAll<HTMLElement>('.case__text, .case__shots, .arch').forEach((group) => {
+            revealUp(group.matches('.arch') ? group.querySelectorAll('figcaption, .arch__step') : group.children, group, { start: 'top 88%' });
+          });
+          const rail = project.querySelector('.arch__steps');
+          if (rail) gsap.fromTo(rail, { '--rail': 0 }, { '--rail': 1, duration: 1.6, ease: 'expo.inOut', scrollTrigger: { trigger: rail, start: 'top 88%', once: true } });
 
           revealLines(project.querySelector('.project__title')!);
           revealUp(project.querySelectorAll('.project__index, .project__meta, .project__kicker, .project__desc > *, .project__aside > *'), project.querySelector('.project__text') ?? project, {

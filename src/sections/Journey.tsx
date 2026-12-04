@@ -92,10 +92,11 @@ export function Journey() {
             </span>
             <ol>
             {journey.entries.map((e) => (
-              <li className="entry" key={e.title} data-mark={e.mark}>
+              <li className={'featured' in e ? 'entry entry--featured' : 'entry'} key={e.title} data-mark={e.mark}>
                 <p className="entry__when">
                   <span className="label">{e.when}</span>
                   <span className="chip">{e.kind}</span>
+                  {'featured' in e && <span className="label entry__now">Current role</span>}
                 </p>
                 <h3 className="display entry__title">{e.title}</h3>
                 {e.org && <p className="serif entry__org">{e.org}</p>}

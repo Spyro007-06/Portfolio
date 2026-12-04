@@ -40,7 +40,7 @@ export function Contact() {
       gsap.matchMedia().add(MOTION, () => {
         const q = gsap.utils.selector(ref);
         revealLines(q('.contact__title')[0], { stagger: 0.1 });
-        revealUp(q('.contact__body, .contact__email, .contact__links li, .contact__facts > div'), q('.contact__main')[0], { start: 'top 55%', delay: 0.3 });
+        revealUp(q('.contact__body, .contact__email, .channel, .contact__resume, .contact__facts > div'), q('.contact__main')[0], { start: 'top 55%', delay: 0.3 });
       });
     },
     { scope: ref },
@@ -83,25 +83,32 @@ export function Contact() {
               </span>
             </div>
 
-            <ul className="contact__links">
-              <li>
-                <a className="btn btn--ghost" href={person.github.href} target="_blank" rel="noopener noreferrer" data-magnetic>
-                  <Icon name="github" /> GitHub <span className="contact__handle">{person.github.handle}</span>
-                  <span className="visually-hidden"> (opens in a new tab)</span>
-                </a>
-              </li>
-              <li>
-                <a className="btn btn--ghost" href={person.linkedin.href} target="_blank" rel="noopener noreferrer" data-magnetic>
-                  <Icon name="linkedin" /> LinkedIn <span className="contact__handle">{person.linkedin.handle}</span>
-                  <span className="visually-hidden"> (opens in a new tab)</span>
-                </a>
-              </li>
-              <li>
-                <a className="btn btn--ghost" href={person.resume} data-magnetic>
-                  <Icon name="mail" /> Request résumé
-                </a>
-              </li>
+            {/* GitHub and LinkedIn get the email's weight: one full row each, the handle large. */}
+            <ul className="contact__channels">
+              {(
+                [
+                  { name: 'GitHub', icon: 'github', ...person.github },
+                  { name: 'LinkedIn', icon: 'linkedin', ...person.linkedin },
+                ] as const
+              ).map((c) => (
+                <li key={c.name}>
+                  <a className="channel" href={c.href} target="_blank" rel="noopener noreferrer">
+                    <span className="label channel__name">
+                      <Icon name={c.icon} /> {c.name}
+                    </span>
+                    <span className="channel__handle">{c.handle}</span>
+                    <Icon name="external" />
+                    <span className="visually-hidden"> (opens in a new tab)</span>
+                  </a>
+                </li>
+              ))}
             </ul>
+
+            <p className="contact__resume">
+              <a className="btn btn--ghost" href={person.resume} data-magnetic>
+                <Icon name="mail" /> Request résumé
+              </a>
+            </p>
 
             <dl className="contact__facts">
               <div>
