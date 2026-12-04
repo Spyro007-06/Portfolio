@@ -155,6 +155,36 @@ function brushed(size: number) {
   );
 }
 
+/** Soft blotches for roughness maps: glaze that pooled unevenly in the kiln, concrete polished by hand. Drawn across
+ *  the tile's seams, so it repeats without an edge. */
+export function mottle(size: number, seed: number, base: number, spread: number) {
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  return canvasTexture(
+    size,
+    (ctx, s) => {
+      ctx.fillStyle = `rgb(${base},${base},${base})`;
+      ctx.fillRect(0, 0, s, s);
+      ctx.filter = `blur(${s / 48}px)`;
+      for (let i = 0; i < 90; i += 1) {
+        const v = Math.round(base + (rand() - 0.5) * spread);
+        const x = rand() * s;
+        const y = rand() * s;
+        const r = s * (0.04 + rand() * 0.12);
+        ctx.fillStyle = `rgba(${v},${v},${v},0.5)`;
+        ctx.beginPath();
+        for (const dx of [-s, 0, s]) {
+          for (const dy of [-s, 0, s]) {
+            ctx.moveTo(x + dx + r, y + dy);
+            ctx.arc(x + dx, y + dy, r, 0, Math.PI * 2);
+          }
+        }
+        ctx.fill();
+      }
+    },
+    false,
+  );
+}
+
 /* ---------- the object ---------- */
 
 export type Instrument = {
@@ -177,11 +207,15 @@ export function createInstrument(detail: { textureSize: number; segments: number
   const brushMap = keep(brushed(detail.textureSize));
   brushMap.repeat.set(1, 6);
 
+  const glazeMap = keep(mottle(detail.textureSize / 2, 17, 185, 110));
+  glazeMap.repeat.set(3, 1);
   const ceramic = keep(
     new THREE.MeshPhysicalMaterial({
-      color: '#ebe6dc',
+      color: '#e4ded2',
       map: speckleMap,
-      roughness: 0.52,
+      roughness: 0.55,
+      roughnessMap: glazeMap,
+      vertexColors: true, // baked occlusion, see the plinth
       clearcoat: 1,
       clearcoatRoughness: 0.16,
     }),
@@ -228,6 +262,8 @@ export function createInstrument(detail: { textureSize: number; segments: number
     keep(geometry);
     const m = new THREE.Mesh(geometry, material);
     m.layers.enable(1); // contact-shadow casters
+    m.layers.enable(2); // reflected in the floor
+    m.castShadow = m.receiveShadow = true;
     parent.add(m);
     return m;
   };
@@ -235,7 +271,7 @@ export function createInstrument(detail: { textureSize: number; segments: number
   const seg = detail.segments;
 
   // Plinth: recessed underside on a foot ring, flared wall, round-over, a grooved top with a recessed centre field.
-  mesh(
+  const plinth = mesh(
     lathe(
       [
         [0, 0.035],
@@ -256,6 +292,22 @@ export function createInstrument(detail: { textureSize: number; segments: number
     ),
     ceramic,
   );
+  // Baked ambient occlusion: the glaze darkens where light cannot reach it — under the bearing's overhang, inside
+  // the groove and along the foot. Stored as vertex colours, which multiply the glaze.
+  {
+    const p = plinth.geometry.attributes.position;
+    const ao = new Float32Array(p.count * 3);
+    const step = THREE.MathUtils.smoothstep;
+    for (let i = 0; i < p.count; i += 1) {
+      const y = p.getY(i);
+      const r = Math.hypot(p.getX(i), p.getZ(i));
+      let v = 0.8 + 0.2 * step(y, 0, 0.14);
+      if (y > 0.29) v *= 0.55 + 0.45 * step(r, 0.47, 0.82);
+      if (y < 0.319 && r > 1.0 && r < 1.1) v *= 0.7;
+      ao.fill(v, i * 3, i * 3 + 3);
+    }
+    plinth.geometry.setAttribute('color', new THREE.BufferAttribute(ao, 3));
+  }
 
   // Engraved scale: 120 ticks, longer every 5° and 15°... read as a dial from any angle.
   const tick = new THREE.BoxGeometry(0.012, 0.008, 1);
@@ -273,6 +325,7 @@ export function createInstrument(detail: { textureSize: number; segments: number
     );
     ticks.setMatrixAt(i, m4);
   }
+  ticks.receiveShadow = true;
   root.add(ticks);
 
   const turntable = new THREE.Group();
@@ -317,7 +370,9 @@ export function createInstrument(detail: { textureSize: number; segments: number
   const prismLength = 1.8;
   const prism = extrude(triangle(0.95, 0.045), prismLength, 0.02, Math.PI / 4);
   prism.rotateY(Math.PI / 2);
-  mesh(prism, glass, pivot);
+  const prismMesh = mesh(prism, glass, pivot);
+  prismMesh.castShadow = false; // clear glass casts a caustic, not a shadow
+  prismMesh.layers.disable(2); // left out of the floor reflection, which would need a second transmission pass
 
   const plate = extrude(spider(1.07, 0.07, 0.034), 0.03, 0.008);
   plate.rotateY(Math.PI / 2);

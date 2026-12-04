@@ -196,5 +196,108 @@ These timings come from the built-in browser pane at 1440×900 and DPR 1.25, on 
 - **Résumé:** there is no PDF. The résumé action is an email request.
 - **Narrow desktop windows:** a desktop window narrower than 23:20 gets the stacked layout with no live 3D, by
   design.
-- **Placement plate:** the dotted path slightly overlaps two slab labels.
-- **Main bundle:** 144 kB gzip, most of it React and GSAP.
+- **Main bundle:** 148.7 kB gzip after Phase 2, most of it React and GSAP. The studio chunk is 140.7 kB gzip and
+  is never downloaded on stacked layouts.
+
+Phase 2 limitations are in section 14.
+
+---
+
+# Phase 2 — 3D art direction and scroll storytelling
+
+## 10. What existed before Phase 2 (inspected 2026-12-03)
+
+Read from the code on `main` (ec7dc63) and checked in the browser pane at 1440×900.
+
+| Area | Before Phase 2 |
+|---|---|
+| Three.js architecture | One lazy module (`src/stage/studio.ts`), one persistent `WebGLRenderer` on a fixed full-screen canvas behind the page. React never re-renders it; `Stage.tsx` writes scroll and pointer values into a plain `input` object that the render loop reads. |
+| Model | `instrument.ts`: procedural prism instrument (lathe plinth with speckle map, 120 instanced ticks, titanium bearing/stem/yoke, spider end plates, transmissive glass prism with dispersion, knurled coral knobs). ~25 draw calls. |
+| Materials | `MeshPhysicalMaterial` throughout: clearcoat ceramic, anisotropic brushed titanium, polished titanium, coral anodized metal, glass (transmission 1, IOR 1.52, dispersion 4). No roughness variation on the ceramic and no ambient occlusion. |
+| Renderer | sRGB output, Neutral tone mapping, no shadow maps, `antialias` on the high tier only, transmission at 0.6 scale on the balanced tier. Adaptive DPR (0.75–1.75) from a one-second frame-time average. |
+| Lighting | Warm directional key, cool rim spot, one spot pooling light on the backdrop. Fill comes from the environment. Lighting never changed with scroll. |
+| Environment map | Softbox studio (5 panels, coral bounce card, ceiling) rendered once into PMREM. It did not contain the visible room, so reflections did not match what is on screen. |
+| Backdrop | A matte graphite cyclorama, `FogExp2` 0.032, one additive haze shaft (high tier), the spectrum caustic decal. No floor reflection, no cast shadows: grounding came only from a blurred depth-based contact shadow. |
+| Scroll choreography | Two ScrollTriggers fed two pose pairs: hero start → end (camera closer, prism turns) and contact start → end (new angle). The studio rendered only while the hero or contact section was on screen; About, Work, Expertise and Journey were opaque and the stage was paused behind them. |
+| GSAP / Lenis | Lenis on GSAP's ticker; masked line reveals (SplitText), fade-ups, sheet rise for light sections, scrubbed lead-in words, timeline progress. Everything behind `gsap.matchMedia(MOTION)`. |
+| Project visuals | Six hand-built SVG plates (`plates.tsx`) with `data-depth` layers that part on hover. All six shared one entrance: clip-path wipe plus scale. Mostly flat 2D diagrams. |
+| Loading / disposal | Still posters first; studio imported at idle after `load`; boot split with `breathe()`; `compileAsync` before the first frame; everything disposed on unmount and on context loss; restored contexts rebuild. |
+| Responsive | Stacked layouts (phones, portrait tablets) never download Three.js and show square stills in the flow. Reduced motion and Save-Data keep the stills. |
+
+## 11. What Phase 2 changed
+
+| Area | Phase 2 |
+|---|---|
+| Scroll story | `src/stage/choreography.ts` (new, no three.js import) turns scroll position into one `Pose`: camera orbit, prism tilt, key light direction, colour and strength, rim, wall wash, overhead spot, environment strength and yaw, light slot, floor reflection, caustic, fog and haze. Pure functions only, so the scene is the same going forwards or backwards, after a fling, and after a refresh halfway down the page. The render loop eases toward the pose and snaps on a chapter change. |
+| Chapters | Three sets, one on screen at a time: **hero** (the room), **gallery** (behind Selected Work) and **finale** (the room at night, behind Contact). Each cut happens at the middle of About or Journey, while an opaque section covers the whole canvas. |
+| Hero → About | The camera closes from 10.2 to 7.4 units and swings round. The prism tips toward the light. The key drops from 45° to 24° and moves round to the side, turning from tungsten toward neutral, while the rim triples, so the object reads harder and cooler as the sheet arrives. |
+| About → Work | The gallery: a dark panelled wall with slim fins. The camera faces it square on and travels down it at 0.34 of page speed. Each plate's position on screen is measured from the DOM on every ScrollTrigger refresh. The wall shader draws one arched downlight pool (a scallop) behind each plate, tinted to that plate, and the pool brightens as its plate reaches the middle of the screen. One real spot light follows the lit plates. Each plate casts a soft shadow on the wall (`--lift`) that deepens as the plate opens. |
+| Work → Expertise | After the last plate the pools, spot and environment fade out (`resolvePose`), so the wall is empty and dark before the Expertise sheet rises. |
+| Journey → Contact | The finale is a new composition, not a repeat of the hero: the camera is low on the opposite side, the room light falls away and a spot from directly above takes over. The prism tips right over and throws its spectrum long across a much more reflective floor, under a cool night environment. |
+| Model and materials | The ceramic plinth has roughness variation (a seamless mottle map) and baked ambient occlusion in its vertex colours: darker toward the floor, under the yoke and in the groove. All metal and ceramic cast and receive shadows. The identity (prism, yoke, plinth, ticks, coral knobs) is unchanged. |
+| Shadows and reflections | A directional key light casts PCF soft shadows (2048² on the high tier, 1024² on balanced). The shadow map is updated once per frame, only in room chapters. The floor is polished concrete: a mirrored camera renders the instrument and light slot into a half-float target. That image is blurred twice, then projected in the floor shader and weighted by Fresnel and the floor's own roughness. The blurred contact shadow stays underneath. |
+| Environment | The environment map is now a proxy of the visible room (floor, back wall, the light slot in its real position) plus off-camera softboxes. Reflections on the titanium and glass are of surfaces that are actually there. Environment strength and yaw change with the story. |
+| Room | Polished concrete floor, a graphite back wall, slim vertical fins on the right of the wall only (the copy side stays plain), a thin full-height light slot behind the prism, `FogExp2` depth falloff, and one haze shaft (high tier only). |
+| Project plates | Each of the six now has its own form and entrance (`SIGNATURES` in `Work.tsx`), all from verified project facts. Finance: two rows of day columns in 3D (if you wait / if you buy today), with a translucent safety-margin volume. Voice RAG: mic propagation rings, waveform, vector and BM25 index slabs, RRF fusion, a cross-encoder rerank and a relevance gate, which is the real pipeline. HH Goa: the project's own green, yellow and pink identity, its six verified templates, fanned Builder ID cards and the PFP ring. Music: a record on a platter, with a spectrum crown and the personalisation loop in orbit. Placement: learn → practise → assess slabs, with the climb path re-routed between slab faces so it no longer crosses the labels. Agri: terraced terrain contours, field parcels, map pins and an advisory card with a north arrow and scale bar. Hover still parts the layers, but only after the entrance has finished. |
+| Loading | The boot compiles the contact-shadow, mirror and shadow-map programs one task at a time after `compileAsync`, instead of in one long first frame (section 12). `performance.mark('studio:live')` records when the scene goes live. The four posters in `public/renders` were re-rendered from the new scene. |
+| Tests | `npm test` runs `src/stage/choreography.test.ts` with Node's built-in runner (6 tests): key poses land exactly and clamp, same scroll gives the same pose, no jumps, the gallery camera only moves down, exhibit light is symmetric, and the gallery empties after the last plate. |
+
+## 12. Phase 2 verification (measured 2026-12-03/04)
+
+Machine: Windows 11, Intel Iris Xe (ANGLE / D3D11), 20 logical cores, `devicePixelRatio` 1.25. Browser: the desktop
+app's Browser pane, **visible**. Runs taken while the pane was hidden were throttled to 30 Hz or worse and have been
+thrown away. Build: `npm run build`, served by `vite preview`.
+
+**Checks:** `npx tsc -b` passes, `oxlint` reports 0 problems, `npm test` passes 6/6 and `npm run build` succeeds
+(including the prerender).
+
+**Desktop, 1440×900 (production):**
+
+| Measure | Result |
+|---|---|
+| LCP | 1.41 s, then 0.40 s and 0.25 s on warm reloads. CLS 0.001. |
+| Studio live (`studio:live`) | 1.59–2.14 s after navigation, 1.1–1.25 s after the studio chunk arrived (2 runs). |
+| Longest task during the studio boot | 218–237 ms (2 runs). Before splitting the warm-up it was 500 ms. |
+| Hero at rest (5 s) | p50 16.7 ms, p95 16.8 ms, canvas 1781×1125 |
+| Hero → About scroll (4 s) | p50 16.7 ms, p95 16.8 ms, max 16.9 ms |
+| Gallery scroll, first pass (6 s) | p50 16.7 ms, p95 33.4 ms, max 99.9 ms. The plate entrances (clip-path, scale and SVG tweens) play during this pass, and the adaptive resolution stepped down to 1567×990. |
+| Gallery scroll, second pass (6 s) | p50 16.7 ms, p95 16.9 ms, 2 frames over 20 ms, resolution back to 1781×1125 |
+| Finale at rest (5 s) | p50 16.7 ms, p95 16.8 ms |
+
+**Mobile, 375×812 emulated (production; no CPU throttling, so not a real phone):** LCP 2.27 s (the hero still),
+CLS 0, the studio chunk is never requested, no horizontal overflow. At rest: p95 17.0 ms. Scripted scrolling through
+the whole page: p50 16.7 ms, p95 33.3 ms, max 100 ms.
+
+**Behaviour checked in the pane (development build, 1440×900 unless stated):**
+
+- Hero, Hero → About midpoint, each of the six plates centred in the gallery, the Expertise hand-off and the finale were each captured from the WebGL canvas and inspected.
+- Refresh halfway down Work: the page comes back on the gallery with the music plate's violet pool behind it.
+- Nine rapid jumps across the page (60 ms apart) and back to the top: the hero pose is exact, with no console errors.
+- Resize to 1280×800: the plates are re-measured and the Goa pool follows its plate.
+- WebGL context loss (`WEBGL_lose_context`): the stage drops to the poster, then rebuilds and goes live again after `restoreContext()`.
+- Mobile 375×812: the stage is `display:none`, no studio is created, all six plates render in the flow and there is no horizontal overflow.
+
+**Not measured:** real phones, Safari, Firefox, Lighthouse, and GPU time. Reduced motion was checked in the code, not
+in a browser. The studio never boots under `prefers-reduced-motion: reduce` (`Stage.tsx`), and every Phase 2
+entrance and hover sits inside `gsap.matchMedia(MOTION)` (`Work.tsx`). The pane cannot emulate the media query, and
+the Playwright browser was locked by another session.
+
+## 13. Quality gate (answered from the browser output)
+
+1. **Does the hero model look convincingly three-dimensional?** Yes. Soft key shadows on the plinth and yoke, AO in the plinth groove, rim highlights on the titanium, and dispersion in the glass.
+2. **Does the environment affect the model's appearance?** Yes. The metal reflects the room's slot and walls, and the environment's strength, yaw and colour change between the hero and the finale.
+3. **Are the shadows and reflections believable?** Yes. The reflection is subtle in the hero (weighted by Fresnel and roughness) and clear in the finale. The reflection was first checked at 8× strength to confirm it is correctly placed.
+4. **Does the background have meaningful depth?** Yes. Floor, back wall, fins and the light slot sit at real depths, with fog falloff. The gallery's panel joints and fins show the wall's travel.
+5. **Do the section transitions feel coordinated?** Yes. Cuts happen only while an opaque section covers the screen, and each chapter eases from where the scroll puts it.
+6. **Does the camera move in a purposeful way?** Yes. It closes in on the object as About arrives, tracks down the gallery at a fixed parallax rate, and drops low for the finale.
+7. **Do the project visuals communicate their actual products?** Yes, using only verified facts (section 11).
+8. **Is the experience still professional and readable?** Yes. Pool sides are tight so copy stays on dark wall, the palette, type and layouts are unchanged, and the fins were thinned after the first look read as curtains.
+9. **Does the contact section feel like a deliberate conclusion?** Yes. It is a night version of the hero from the other side, with the spectrum thrown across the floor.
+10. **Does the website perform well on mobile?** Yes, in emulation: no Three.js, LCP 2.27 s, CLS 0. It has not been tested on a real phone.
+
+## 14. Phase 2 known limitations
+
+- **First pass through Selected Work:** the plate entrances drop frames (p95 33.4 ms; once they have played, p95 is 16.9 ms).
+- **Adaptive resolution:** it steps down when the average frame exceeds 21 ms. A display or browser capped at 30 Hz, such as Chrome's battery saver, will therefore always run at the 0.75 resolution floor, even when the GPU has headroom.
+- **Voice RAG plate on phones:** the plate is wide, so its labels are very small at 375 px. The same content is in the copy beside it.
+- **Boot:** tasks of up to about 240 ms remain during the studio boot. The poster covers the stage until it goes live.

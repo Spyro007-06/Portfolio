@@ -1,69 +1,67 @@
-// The studio: one persistent WebGL renderer drawing the instrument on a seamless cyclorama, lit like a product
-// shot. Loaded lazily (this module carries three.js) and only on screens that get WebGL. React never re-renders
-// for it: Stage.tsx writes scroll and pointer values into `input`, and this loop reads them every frame.
+// The studio: one persistent WebGL renderer for the whole page. It holds two sets that are never on screen together:
+// the room around the instrument (hero, and again at night behind Contact) and the gallery wall behind Selected
+// Work. Each frame draws only the set the reader is in. Loaded lazily (this module carries three.js) and only on
+// screens that get WebGL. React never re-renders for it: Stage.tsx writes scroll and pointer values into `input`,
+// and this loop reads them every frame.
 import * as THREE from 'three';
 import { HorizontalBlurShader } from 'three/examples/jsm/shaders/HorizontalBlurShader.js';
 import { VerticalBlurShader } from 'three/examples/jsm/shaders/VerticalBlurShader.js';
-import { createInstrument, PIVOT_Y } from './instrument';
+import { createInstrument, mottle } from './instrument';
+import {
+  CHAPTER, EXHIBIT_LIGHT, FINALE_END, GALLERY, GALLERY_POSE, HERO_START, POSE_KEYS, exhibitLight, galleryY, resolvePose, wallSpan,
+  type Chapter, type Exhibit, type Pose,
+} from './choreography';
 
 export type Tier = 'high' | 'balanced';
 
 export type StageInput = {
+  chapter: Chapter;
   /** 0 → 1 while the hero scrolls away. */
   hero: number;
+  /** Viewport heights since Selected Work's top reached the top of the screen. */
+  work: number;
   /** 0 → 1 while the contact section arrives and settles. */
   contact: number;
-  /** Which composition applies: the contact family once the contact section is on screen. */
-  inContact: boolean;
   /** Pointer position, −1 → 1 on each axis (desktop only; stays 0 elsewhere). */
   px: number;
   py: number;
+  /** The project plates, measured from the page on every ScrollTrigger refresh. */
+  exhibits: Exhibit[];
 };
 
-type Pose = { az: number; pol: number; radius: number; ty: number; vx: number; vy: number; prism: number; turn: number; caustic: number };
-
-// The object sits to one side of the copy: right of the hero headline, left of the contact column.
-// (Stacked layouts never run the studio; they use still renders in the flow.)
-const POSES: Record<'heroStart' | 'heroEnd' | 'contactStart' | 'contactEnd', Pose> = {
-  heroStart: { az: -0.44, pol: 1.3, radius: 10.2, ty: 1.0, vx: 0.27, vy: -0.03, prism: 0.32, turn: 0.55, caustic: 1 },
-  heroEnd: { az: -0.04, pol: 1.13, radius: 7.4, ty: 1.08, vx: 0.18, vy: -0.02, prism: 1.25, turn: 0.95, caustic: 0.5 },
-  contactStart: { az: 1.05, pol: 1.38, radius: 13.2, ty: 0.95, vx: -0.27, vy: -0.02, prism: 2.2, turn: -0.1, caustic: 0.3 },
-  contactEnd: { az: 0.62, pol: 1.31, radius: 11.2, ty: 1.0, vx: -0.27, vy: 0, prism: 2.75, turn: -0.45, caustic: 0.45 },
-};
-
-const KEYS = Object.keys(POSES.heroStart) as (keyof Pose)[];
-const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-
-function mixPose(out: Pose, a: Pose, b: Pose, t: number) {
-  for (const k of KEYS) out[k] = a[k] + (b[k] - a[k]) * t;
-  return out;
-}
+/** Layers: 0 the main view, 1 contact-shadow casters, 2 what the polished floor reflects. */
+const SHADOW_LAYER = 1;
+const MIRROR_LAYER = 2;
+const BACK_WALL = -6;
+const SLOT_X = 3.2;
+const POOLS = 6;
 
 /* ---------- environment ---------- */
 
-/** A studio rendered once into a pre-filtered environment map: four softboxes and a coral bounce card in a black
- *  room. Every reflection on the metal and glass is one of these panels. */
+/** The room as the metal sees it, rendered once into a pre-filtered environment map: graphite walls, a darker floor,
+ *  the light slot exactly where it stands in the visible room, and the studio's softboxes off camera. Every
+ *  reflection on the titanium and glass is one of these surfaces, so what the object shows is what surrounds it. */
 function studioEnvironment(renderer: THREE.WebGLRenderer) {
   const env = new THREE.Scene();
   const owned: { dispose(): void }[] = [];
-  const room = new THREE.Mesh(new THREE.BoxGeometry(30, 18, 30), new THREE.MeshBasicMaterial({ color: '#34353a', side: THREE.BackSide }));
-  room.position.y = 7;
-  env.add(room);
-  owned.push(room.geometry, room.material);
-  const panel = (w: number, h: number, color: string, intensity: number, at: [number, number, number], look: [number, number, number] = [0, 1, 0]) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(intensity), side: THREE.DoubleSide }));
-    m.position.set(...at);
-    m.lookAt(...look);
+  const eye = 1.15; // the map is seen from the instrument's height, so the room is lowered by that much
+  const add = (geometry: THREE.BufferGeometry, color: string, intensity: number, at: [number, number, number], look?: [number, number, number]) => {
+    const m = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(intensity), side: THREE.DoubleSide }));
+    m.position.set(at[0], at[1] - eye, at[2]);
+    if (look) m.lookAt(look[0], look[1] - eye, look[2]);
     env.add(m);
-    owned.push(m.geometry, m.material);
+    owned.push(geometry, m.material);
   };
-  panel(10, 5, '#fff3e6', 9, [-3.5, 7.5, 5]); // key softbox, high front-left
-  panel(12, 3.5, '#f4f1ec', 1.6, [1, 2.6, 10]); // broad front fill, behind the camera
-  panel(1.4, 9, '#dde5ff', 7, [7, 4, -1.6]); // cool strip, right
-  panel(1.2, 8, '#fff0de', 4, [-7, 3.6, -3]); // warm strip, back-left
-  panel(9, 2.4, '#ffffff', 3, [0, 7, -9]); // high back light, for the top edges
-  panel(3.2, 2.2, '#ff684a', 2, [3.4, 0.9, 6]); // coral bounce card, low front-right
-  panel(14, 14, '#ffffff', 0.35, [0, 15.5, 0], [0, 0, 0]); // ceiling
+  add(new THREE.BoxGeometry(30, 18, 30), '#2c2d32', 1, [0, 8.5, 0]);
+  add(new THREE.PlaneGeometry(30, 30), '#101114', 1, [0, 0.02, 0], [0, 10, 0]); // polished floor
+  add(new THREE.PlaneGeometry(30, 18), '#1c1d21', 1, [0, 9, BACK_WALL], [0, 9, 10]); // back wall
+  add(new THREE.PlaneGeometry(0.4, 18), '#ffe3c8', 7, [SLOT_X, 9, BACK_WALL + 0.05], [SLOT_X, 9, 10]); // light slot
+  add(new THREE.PlaneGeometry(10, 5), '#fff3e6', 9, [-3.5, 7.5, 5], [0, 1, 0]); // key softbox, high front-left
+  add(new THREE.PlaneGeometry(12, 3.5), '#f4f1ec', 1.4, [1, 2.6, 10], [0, 1, 0]); // broad front fill, behind the camera
+  add(new THREE.PlaneGeometry(1.4, 9), '#dde5ff', 6, [7, 4, -1.6], [0, 1, 0]); // cool strip, right
+  add(new THREE.PlaneGeometry(9, 2.4), '#ffffff', 2.6, [0, 7, -5], [0, 1, 0]); // high back light, for the top edges
+  add(new THREE.PlaneGeometry(3.2, 2.2), '#ff684a', 1.8, [3.4, 0.9, 6], [0, 1, 0]); // coral bounce card, low front-right
+  add(new THREE.PlaneGeometry(14, 14), '#ffffff', 0.3, [0, 16, 0], [0, 0, 0]); // ceiling
   const pmrem = new THREE.PMREMGenerator(renderer);
   const target = pmrem.fromScene(env, 0.03);
   pmrem.dispose();
@@ -71,34 +69,164 @@ function studioEnvironment(renderer: THREE.WebGLRenderer) {
   return target;
 }
 
-/** Seamless backdrop: a floor that curves up into a wall, like photographic paper. */
-function cyclorama() {
-  const back = -5.6;
-  const cove = 3.4;
-  const pts: [number, number][] = []; // (z, y), from the top of the wall down to the front of the floor
-  pts.push([back, 16], [back, cove]);
-  for (let i = 1; i <= 24; i += 1) {
-    const a = Math.PI + (i / 24) * (Math.PI / 2);
-    pts.push([back + cove + Math.cos(a) * cove, cove + Math.sin(a) * cove]);
-  }
-  pts.push([14, 0]);
-  const lengths = [0];
-  for (let i = 1; i < pts.length; i += 1) lengths.push(lengths[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  const total = lengths[lengths.length - 1];
-  const rows = 96;
-  const g = new THREE.PlaneGeometry(60, 1, 1, rows);
-  const pos = g.attributes.position;
-  for (let i = 0; i < pos.count; i += 1) {
-    const s = (0.5 - pos.getY(i)) * total;
-    let j = 1;
-    while (j < lengths.length - 1 && lengths[j] < s) j += 1;
-    const t = (s - lengths[j - 1]) / (lengths[j] - lengths[j - 1] || 1);
-    const z = pts[j - 1][0] + (pts[j][0] - pts[j - 1][0]) * t;
-    const y = pts[j - 1][1] + (pts[j][1] - pts[j - 1][1]) * t;
-    pos.setXYZ(i, pos.getX(i), y, z);
-  }
-  g.computeVertexNormals();
-  return g;
+/* ---------- passes ---------- */
+
+/** Two-pass separable blur, shared by the contact shadow and the floor reflection. */
+function makeBlur(renderer: THREE.WebGLRenderer) {
+  const hBlur = new THREE.ShaderMaterial(HorizontalBlurShader);
+  const vBlur = new THREE.ShaderMaterial(VerticalBlurShader);
+  hBlur.depthTest = vBlur.depthTest = false;
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), hBlur);
+  quad.position.z = -0.5;
+  const scene = new THREE.Scene();
+  scene.add(quad);
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  return {
+    /** Blur `target` in place by `texels` (through `temp`). */
+    run(target: THREE.WebGLRenderTarget, temp: THREE.WebGLRenderTarget, texels: number) {
+      quad.material = hBlur;
+      hBlur.uniforms.tDiffuse.value = target.texture;
+      hBlur.uniforms.h.value = texels / target.width;
+      renderer.setRenderTarget(temp);
+      renderer.render(scene, camera);
+      quad.material = vBlur;
+      vBlur.uniforms.tDiffuse.value = temp.texture;
+      vBlur.uniforms.v.value = texels / target.height;
+      renderer.setRenderTarget(target);
+      renderer.render(scene, camera);
+    },
+    dispose() {
+      hBlur.dispose();
+      vBlur.dispose();
+      quad.geometry.dispose();
+    },
+  };
+}
+type Blur = ReturnType<typeof makeBlur>;
+
+/** Soft contact shadows: the object's depth seen from below the floor, darkened by nearness and blurred twice. */
+function contactShadows(renderer: THREE.WebGLRenderer, scene: THREE.Scene, blur: Blur, size: number, res: number) {
+  const rt = new THREE.WebGLRenderTarget(res, res);
+  const rtBlur = new THREE.WebGLRenderTarget(res, res);
+
+  const camera = new THREE.OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, 0, 2.4);
+  camera.rotation.x = Math.PI / 2;
+  camera.layers.set(SHADOW_LAYER);
+
+  const depth = new THREE.MeshDepthMaterial();
+  const darkness = { value: 1.25 };
+  depth.onBeforeCompile = (shader) => {
+    shader.uniforms.darkness = darkness;
+    shader.fragmentShader = `uniform float darkness;\n${shader.fragmentShader.replace(
+      'gl_FragColor = vec4( vec3( 1.0 - fragCoordZ ), opacity );',
+      'gl_FragColor = vec4( vec3( 0.0 ), ( 1.0 - fragCoordZ ) * darkness );',
+    )}`;
+  };
+  depth.depthTest = depth.depthWrite = false;
+
+  const planeGeometry = new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2);
+  const uv = planeGeometry.attributes.uv;
+  for (let i = 0; i < uv.count; i += 1) uv.setY(i, 1 - uv.getY(i)); // the camera looks up, so its image is mirrored
+  const plane = new THREE.Mesh(planeGeometry, new THREE.MeshBasicMaterial({ map: rt.texture, transparent: true, opacity: 0.92, depthWrite: false }));
+  plane.position.y = 0.004;
+  plane.renderOrder = 1;
+  scene.add(plane);
+
+  const clear = new THREE.Color();
+  return {
+    plane,
+    update() {
+      const background = scene.background;
+      const clearAlpha = renderer.getClearAlpha();
+      renderer.getClearColor(clear);
+      scene.background = null;
+      scene.overrideMaterial = depth;
+      renderer.setClearColor(0x000000, 0);
+      renderer.setRenderTarget(rt);
+      renderer.clear();
+      renderer.render(scene, camera);
+      scene.overrideMaterial = null;
+      blur.run(rt, rtBlur, (1.6 * res) / 256);
+      blur.run(rt, rtBlur, (0.6 * res) / 256);
+      renderer.setRenderTarget(null);
+      renderer.setClearColor(clear, clearAlpha);
+      scene.background = background;
+    },
+    dispose() {
+      rt.dispose();
+      rtBlur.dispose();
+      depth.dispose();
+      planeGeometry.dispose();
+      plane.material.dispose();
+    },
+  };
+}
+
+/** Polished floor: the scene seen from a camera mirrored through the floor, blurred, and projected back onto the
+ *  floor in its own shader, where it is weighted by Fresnel and the floor's own roughness. Only layer 2 is mirrored
+ *  (the instrument's metal and ceramic, and the light slot); the glass is left out to save a second transmission pass. */
+function floorReflection(renderer: THREE.WebGLRenderer, scene: THREE.Scene, blur: Blur, material: THREE.MeshStandardMaterial, scale: number) {
+  const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  const temp = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  const mirror = new THREE.PerspectiveCamera();
+  const matrix = new THREE.Matrix4();
+  const bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+  const uniforms = { tReflect: { value: rt.texture }, uMirror: { value: matrix }, uReflect: { value: 0 } };
+
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = `uniform mat4 uMirror;\nvarying vec4 vMirror;\n${shader.vertexShader.replace(
+      '#include <project_vertex>',
+      '#include <project_vertex>\n  vMirror = uMirror * modelMatrix * vec4( transformed, 1.0 );',
+    )}`;
+    shader.fragmentShader = `uniform sampler2D tReflect;\nuniform float uReflect;\nvarying vec4 vMirror;\n${shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `float facing = clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 );
+      float fresnel = 0.16 + 0.84 * pow( 1.0 - facing, 4.0 );
+      outgoingLight += texture2DProj( tReflect, vMirror ).rgb * uReflect * fresnel * clamp( 1.25 - roughnessFactor, 0.0, 1.0 );
+      #include <opaque_fragment>`,
+    )}`;
+  };
+  material.customProgramCacheKey = () => 'floor-mirror';
+
+  const clear = new THREE.Color();
+  return {
+    uniforms,
+    resize(width: number, height: number) {
+      rt.setSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
+      temp.setSize(rt.width, rt.height);
+    },
+    update(camera: THREE.PerspectiveCamera, look: THREE.Vector3) {
+      mirror.copy(camera);
+      mirror.layers.set(MIRROR_LAYER);
+      mirror.position.set(camera.position.x, -camera.position.y, camera.position.z);
+      // Mirrored up vector: the image comes out with screen-x reversed, so the view offset is reversed too.
+      mirror.up.set(0, -1, 0);
+      mirror.lookAt(look.x, -look.y, look.z);
+      if (mirror.view) mirror.view.offsetX = -mirror.view.offsetX;
+      mirror.updateProjectionMatrix();
+      mirror.updateMatrixWorld();
+      matrix.copy(bias).multiply(mirror.projectionMatrix).multiply(mirror.matrixWorldInverse);
+
+      const background = scene.background;
+      const clearAlpha = renderer.getClearAlpha();
+      renderer.getClearColor(clear);
+      scene.background = null;
+      renderer.setClearColor(0x000000, 0);
+      renderer.setRenderTarget(rt);
+      renderer.clear();
+      renderer.render(scene, mirror);
+      blur.run(rt, temp, 2.2);
+      blur.run(rt, temp, 0.9);
+      renderer.setRenderTarget(null);
+      renderer.setClearColor(clear, clearAlpha);
+      scene.background = background;
+    },
+    dispose() {
+      rt.dispose();
+      temp.dispose();
+    },
+  };
 }
 
 /* ---------- light effects ---------- */
@@ -174,85 +302,117 @@ const shaftShader = {
     }`,
 };
 
-/** Soft contact shadows: the object's depth seen from below the floor, darkened by nearness and blurred twice. */
-function contactShadows(renderer: THREE.WebGLRenderer, scene: THREE.Scene, size: number, res: number) {
-  const rt = new THREE.WebGLRenderTarget(res, res);
-  const rtBlur = new THREE.WebGLRenderTarget(res, res);
-  rt.texture.generateMipmaps = rtBlur.texture.generateMipmaps = false;
+/* ---------- sets ---------- */
 
-  const camera = new THREE.OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, 0, 2.4);
-  camera.rotation.x = Math.PI / 2;
-  camera.layers.set(1);
+/** The room around the instrument: a polished concrete floor, a graphite back wall with a band of vertical fins behind
+ *  and right of the object (the copy side of the wall stays plain), and a full-height light slot the prism stands in
+ *  front of, so the glass always has a bright line to bend. */
+function buildRoom(scene: THREE.Scene, textureSize: number) {
+  const group = new THREE.Group();
+  scene.add(group);
+  const owned: { dispose(): void }[] = [];
 
-  const depth = new THREE.MeshDepthMaterial();
-  const darkness = { value: 1.25 };
-  depth.onBeforeCompile = (shader) => {
-    shader.uniforms.darkness = darkness;
-    shader.fragmentShader = `uniform float darkness;\n${shader.fragmentShader.replace(
-      'gl_FragColor = vec4( vec3( 1.0 - fragCoordZ ), opacity );',
-      'gl_FragColor = vec4( vec3( 0.0 ), ( 1.0 - fragCoordZ ) * darkness );',
-    )}`;
-  };
-  depth.depthTest = depth.depthWrite = false;
+  const floorRough = mottle(textureSize / 2, 41, 140, 34);
+  floorRough.repeat.set(26, 13);
+  const floorMaterial = new THREE.MeshStandardMaterial({ color: '#141518', roughness: 0.62, roughnessMap: floorRough, envMapIntensity: 0.4 });
+  const floorGeometry = new THREE.PlaneGeometry(80, 40).rotateX(-Math.PI / 2).translate(0, 0, 14);
+  const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+  floor.receiveShadow = true;
 
-  const hBlur = new THREE.ShaderMaterial(HorizontalBlurShader);
-  const vBlur = new THREE.ShaderMaterial(VerticalBlurShader);
-  hBlur.depthTest = vBlur.depthTest = false;
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), hBlur);
-  quad.position.z = -0.5;
-  const quadScene = new THREE.Scene();
-  quadScene.add(quad);
-  const quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const wallMaterial = new THREE.MeshStandardMaterial({ color: '#1d1e23', roughness: 0.94 });
+  const wallGeometry = new THREE.PlaneGeometry(80, 30);
+  const wall = new THREE.Mesh(wallGeometry, wallMaterial);
+  wall.position.set(0, 15, BACK_WALL);
+  wall.receiveShadow = true;
 
-  const planeGeometry = new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2);
-  const uv = planeGeometry.attributes.uv;
-  for (let i = 0; i < uv.count; i += 1) uv.setY(i, 1 - uv.getY(i)); // the camera looks up, so its image is mirrored
-  const plane = new THREE.Mesh(planeGeometry, new THREE.MeshBasicMaterial({ map: rt.texture, transparent: true, opacity: 0.92, depthWrite: false }));
-  plane.position.y = 0.004;
-  plane.renderOrder = 1;
-  scene.add(plane);
+  const finGeometry = new THREE.BoxGeometry(0.08, 30, 0.22);
+  const finMaterial = new THREE.MeshStandardMaterial({ color: '#1b1c20', roughness: 0.85 });
+  const finXs = Array.from({ length: 10 }, (_, i) => 1.6 + i * 1.5).filter((x) => Math.abs(x - SLOT_X) > 0.5);
+  const fins = new THREE.InstancedMesh(finGeometry, finMaterial, finXs.length);
+  const m4 = new THREE.Matrix4();
+  finXs.forEach((x, i) => fins.setMatrixAt(i, m4.makeTranslation(x, 15, BACK_WALL + 0.11)));
+  fins.receiveShadow = true;
 
-  const clear = new THREE.Color();
-  const blur = (amount: number) => {
-    quad.material = hBlur;
-    hBlur.uniforms.tDiffuse.value = rt.texture;
-    hBlur.uniforms.h.value = amount / 256;
-    renderer.setRenderTarget(rtBlur);
-    renderer.render(quadScene, quadCamera);
-    quad.material = vBlur;
-    vBlur.uniforms.tDiffuse.value = rtBlur.texture;
-    vBlur.uniforms.v.value = amount / 256;
-    renderer.setRenderTarget(rt);
-    renderer.render(quadScene, quadCamera);
-  };
+  const slotColor = new THREE.Color('#ffe3c8');
+  const slotMaterial = new THREE.MeshBasicMaterial({ color: slotColor.clone() });
+  const slotGeometry = new THREE.PlaneGeometry(0.075, 30);
+  const slot = new THREE.Mesh(slotGeometry, slotMaterial);
+  slot.position.set(SLOT_X, 15, BACK_WALL + 0.02);
+  slot.layers.enable(MIRROR_LAYER);
 
+  group.add(floor, wall, fins, slot);
+  owned.push(floorRough, floorMaterial, floorGeometry, wallMaterial, wallGeometry, finGeometry, finMaterial, slotMaterial, slotGeometry, fins);
   return {
-    update() {
-      const background = scene.background;
-      const clearAlpha = renderer.getClearAlpha();
-      renderer.getClearColor(clear);
-      scene.background = null;
-      scene.overrideMaterial = depth;
-      renderer.setClearColor(0x000000, 0);
-      renderer.setRenderTarget(rt);
-      renderer.clear();
-      renderer.render(scene, camera);
-      scene.overrideMaterial = null;
-      blur(1.6);
-      blur(0.6);
-      renderer.setRenderTarget(null);
-      renderer.setClearColor(clear, clearAlpha);
-      scene.background = background;
-    },
+    group,
+    floorMaterial,
+    setSlot: (v: number) => slotMaterial.color.copy(slotColor).multiplyScalar(v * 1.05),
+    dispose: () => owned.forEach((o) => o.dispose()),
+  };
+}
+
+/** The gallery: a dark panelled wall with shallow fins, washed by one light per project. Each wash is drawn in the
+ *  wall's shader as a scallop (the arched pool a downlight throws on a wall) placed where that project's plate will
+ *  be when the reader reaches it, and tinted to the plate; it is multiplied by the wall's albedo, so joints and
+ *  panels read through it. */
+function buildGallery(scene: THREE.Scene) {
+  const group = new THREE.Group();
+  group.position.x = GALLERY.x;
+  scene.add(group);
+
+  const pool = Array.from({ length: POOLS }, () => new THREE.Vector4(0, 0, 1, 1));
+  const poolColor = Array.from({ length: POOLS }, () => new THREE.Color(0, 0, 0));
+  const wallMaterial = new THREE.MeshStandardMaterial({ color: '#26272c', roughness: 0.95 });
+  wallMaterial.onBeforeCompile = (shader) => {
+    shader.uniforms.uPool = { value: pool };
+    shader.uniforms.uPoolColor = { value: poolColor };
+    shader.vertexShader = `varying vec2 vWall;\n${shader.vertexShader.replace(
+      '#include <project_vertex>',
+      '#include <project_vertex>\n  vWall = ( modelMatrix * vec4( transformed, 1.0 ) ).xy;',
+    )}`;
+    shader.fragmentShader = `uniform vec4 uPool[${POOLS}];\nuniform vec3 uPoolColor[${POOLS}];\nvarying vec2 vWall;\n${shader.fragmentShader
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        // Panel joints every 2.4 units: the only horizontal lines on the wall, so its travel is visible.
+        float joint = abs( fract( vWall.y / 2.4 ) - 0.5 ) * 2.4;
+        diffuseColor.rgb *= 0.55 + 0.45 * smoothstep( 1.17, 1.19, joint );`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        vec3 wash = vec3( 0.0 );
+        for ( int i = 0; i < ${POOLS}; i ++ ) {
+          vec2 q = ( vWall - uPool[ i ].xy ) / uPool[ i ].zw;
+          float top = 1.22 - 0.32 * q.x * q.x;
+          float body = smoothstep( top + 0.2, top - 0.3, q.y ) * exp( -0.42 * max( top - q.y, 0.0 ) );
+          float side = exp( -pow( abs( q.x ) / 1.12, 4.0 ) ); // tight sides: the copy beside each plate stays on dark wall
+          wash += uPoolColor[ i ] * body * side;
+        }
+        totalEmissiveRadiance += diffuseColor.rgb * wash;`,
+      )}`;
+  };
+  wallMaterial.customProgramCacheKey = () => 'gallery-wall';
+  const wallGeometry = new THREE.PlaneGeometry(60, 60);
+  const wall = new THREE.Mesh(wallGeometry, wallMaterial);
+  wall.position.y = -12;
+
+  const finGeometry = new THREE.BoxGeometry(0.05, 60, 0.24);
+  const finMaterial = new THREE.MeshStandardMaterial({ color: '#1e1f24', roughness: 0.6 });
+  const fins = new THREE.InstancedMesh(finGeometry, finMaterial, 21);
+  const m4 = new THREE.Matrix4();
+  for (let i = 0; i < 21; i += 1) fins.setMatrixAt(i, m4.makeTranslation(-17.5 + i * 1.75, -12, 0.2));
+
+  group.add(wall, fins);
+  return {
+    group,
+    pool,
+    poolColor,
     dispose() {
-      rt.dispose();
-      rtBlur.dispose();
-      depth.dispose();
-      hBlur.dispose();
-      vBlur.dispose();
-      quad.geometry.dispose();
-      planeGeometry.dispose();
-      (plane.material as THREE.Material).dispose();
+      wallMaterial.dispose();
+      wallGeometry.dispose();
+      finMaterial.dispose();
+      finGeometry.dispose();
+      fins.dispose();
     },
   };
 }
@@ -269,6 +429,9 @@ export type Studio = {
 /** Yield past a frame between heavy setup steps, so the boot never blocks input as one long task. */
 const breathe = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
 
+const NEUTRAL = new THREE.Color('#f3f1ff');
+const TUNGSTEN = new THREE.Color('#ffd9b0');
+
 export async function createStudio(canvas: HTMLCanvasElement, input: StageInput, tier: Tier): Promise<Studio> {
   const high = tier === 'high';
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: high, alpha: false, powerPreference: 'high-performance', stencil: false });
@@ -277,33 +440,43 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
   renderer.toneMappingExposure = 1;
   renderer.transmissionResolutionScale = high ? 1 : 0.6;
   renderer.setClearColor('#101114', 1);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false; // updated once per frame, only while the instrument is on screen
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#101114');
-  scene.fog = new THREE.FogExp2('#101114', 0.032);
+  const fog = new THREE.FogExp2('#101114', 0.032);
+  scene.fog = fog;
   const envTarget = studioEnvironment(renderer);
   scene.environment = envTarget.texture;
-  scene.environmentIntensity = 0.95;
 
-  // Backdrop.
   await breathe();
-  const cycGeometry = cyclorama();
-  const cycMaterial = new THREE.MeshStandardMaterial({ color: '#2a2c31', roughness: 0.93, metalness: 0, envMapIntensity: 0.35 });
-  scene.add(new THREE.Mesh(cycGeometry, cycMaterial));
+  const textureSize = high ? 1024 : 512;
+  const room = buildRoom(scene, textureSize);
+  const gallery = buildGallery(scene);
 
-  // Lights: warm key, cool rim, and a pool on the backdrop that the glass refracts. Fill comes from the environment.
+  // Lights. Key: the sun of the room, the only shadow caster. Rim: cool, from behind right. Wash: a pool on the back
+  // wall behind the object. Spot: overhead for the finale, and the moving gallery light behind Selected Work.
   const key = new THREE.DirectionalLight('#fff1e0', 2.2);
-  key.position.set(-4, 7, 5);
+  key.castShadow = true;
+  key.shadow.mapSize.setScalar(high ? 2048 : 1024);
+  Object.assign(key.shadow.camera, { left: -3.4, right: 3.4, top: 3.4, bottom: -3.4, near: 2, far: 26 });
+  key.shadow.bias = -0.0004;
+  key.shadow.normalBias = 0.02;
+  key.shadow.radius = 4;
   const rim = new THREE.SpotLight('#cdd6ff', 70, 0, 0.5, 1, 2);
   rim.position.set(4.5, 5.5, -4.2);
   rim.target.position.set(0, 1.2, 0);
-  const pool = new THREE.SpotLight('#ffe8d4', 420, 0, 0.42, 1, 2);
-  pool.position.set(-0.8, 9, 2.6);
-  pool.target.position.set(0.9, 2.2, -5.6);
-  scene.add(key, rim, rim.target, pool, pool.target);
+  const wash = new THREE.SpotLight('#ffe8d4', 300, 0, 0.42, 1, 2);
+  wash.position.set(-0.8, 9, 2.6);
+  wash.target.position.set(0.9, 2.2, BACK_WALL);
+  const spot = new THREE.SpotLight('#fff2e2', 0, 0, 0.3, 0.65, 2);
+  for (const light of [key, rim, wash, spot]) light.layers.enable(MIRROR_LAYER); // the mirror pass is lit too
+  scene.add(key, key.target, rim, rim.target, wash, wash.target, spot, spot.target);
 
   await breathe();
-  const instrument = createInstrument({ textureSize: high ? 1024 : 512, segments: high ? 160 : 96 });
+  const instrument = createInstrument({ textureSize, segments: high ? 160 : 96 });
   scene.add(instrument.root);
 
   // Spectrum caustic: the light the prism splits, laid on the floor behind and to its right.
@@ -324,23 +497,26 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
   scene.add(caustic);
   const causticDir = new THREE.Vector3(Math.cos(causticAngle), 0, -Math.sin(causticAngle));
 
-  // Haze: one faint shaft along the rim light, the only volumetric element.
-  let shaft: THREE.Mesh | null = null;
+  // Haze: one faint shaft, the only volumetric element — along the rim light in the hero, straight down the overhead
+  // spot in the finale.
+  let shaft: THREE.Mesh<THREE.CylinderGeometry, THREE.ShaderMaterial> | null = null;
   if (high) {
-    const g = new THREE.CylinderGeometry(0.35, 2.4, 10, 48, 1, true);
     shaft = new THREE.Mesh(
-      g,
+      new THREE.CylinderGeometry(0.35, 2.4, 10, 48, 1, true),
       new THREE.ShaderMaterial({ ...shaftShader, uniforms: THREE.UniformsUtils.clone(shaftShader.uniforms), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
     );
-    const from = new THREE.Vector3(5.2, 8.4, -4.6);
-    const to = new THREE.Vector3(0, 0.6, 0.2);
-    shaft.position.copy(from).lerp(to, 0.5);
-    shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), from.clone().sub(to).normalize());
     scene.add(shaft);
   }
+  const aimShaft = (from: THREE.Vector3, to: THREE.Vector3) => {
+    if (!shaft) return;
+    shaft.position.copy(from).lerp(to, 0.5);
+    shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), from.clone().sub(to).normalize());
+  };
 
   await breathe();
-  const shadows = contactShadows(renderer, scene, 5.4, high ? 512 : 256);
+  const blur = makeBlur(renderer);
+  const shadows = contactShadows(renderer, scene, blur, 5.4, high ? 512 : 256);
+  const reflection = floorReflection(renderer, scene, blur, room.floorMaterial, high ? 0.5 : 0.35);
 
   const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 80);
 
@@ -356,29 +532,108 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
     camera.aspect = width / height;
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
+    reflection.resize(width * dpr, height * dpr);
   };
   resize();
   window.addEventListener('resize', resize, { passive: true });
 
-  const target: Pose = { ...POSES.heroStart };
-  const current: Pose = { ...target };
+  // One set on screen at a time. Switching happens while an opaque section covers the canvas.
+  let shown: Chapter | -1 = -1;
+  const show = (chapter: Chapter) => {
+    shown = chapter;
+    const inGallery = chapter === CHAPTER.gallery;
+    room.group.visible = instrument.root.visible = caustic.visible = shadows.plane.visible = !inGallery;
+    gallery.group.visible = inGallery;
+    if (shaft) {
+      shaft.visible = !inGallery;
+      if (chapter === CHAPTER.finale) aimShaft(new THREE.Vector3(0, 9.6, 0.3), new THREE.Vector3(0, -0.2, 0));
+      else aimShaft(new THREE.Vector3(5.2, 8.4, -4.6), new THREE.Vector3(0, 0.6, 0.2));
+    }
+    if (!inGallery) {
+      spot.position.set(0, 9.5, 0.4);
+      spot.target.position.set(0, 0.6, 0);
+      spot.angle = 0.3;
+      spot.penumbra = 0.65;
+      spot.color.set('#fff2e2');
+    } else {
+      spot.angle = 0.62;
+      spot.penumbra = 1;
+    }
+  };
+
+  const target = { ...HERO_START };
+  const current = { ...target };
   const pointer = { x: 0, y: 0 };
   const look = new THREE.Vector3();
+  const accent = new THREE.Color();
+  const tint = new THREE.Color();
+  const spotAt = new THREE.Vector3();
 
-  const resolvePose = (out: Pose, inContact: boolean, hero: number, contact: number) =>
-    inContact ? mixPose(out, POSES.contactStart, POSES.contactEnd, easeInOut(contact)) : mixPose(out, POSES.heroStart, POSES.heroEnd, easeInOut(hero));
+  /** Exhibit washes for this scroll position: each pool sits where its plate is when that plate is centred. */
+  const lightGallery = (pose: Pose) => {
+    const halfH = wallSpan(pose.fov) / 2;
+    const halfW = halfH * camera.aspect;
+    // After the last plate the wall empties with the rest of the room (resolvePose fades the spot by the same factor).
+    const fade = pose.spot / GALLERY_POSE.spot;
+    let total = 0;
+    let peak = 0;
+    spotAt.set(0, 0, 0);
+    accent.setRGB(0, 0, 0);
+    for (let i = 0; i < POOLS; i += 1) {
+      const e = input.exhibits[i];
+      if (!e) {
+        gallery.poolColor[i].setRGB(0, 0, 0);
+        continue;
+      }
+      const light = exhibitLight(input.work, e.at) * fade;
+      const x = GALLERY.x + e.x * halfW;
+      const y = galleryY(e.at);
+      gallery.pool[i].set(x, y, e.w * halfW, e.h * halfH);
+      tint.set(EXHIBIT_LIGHT[e.id] ?? '#ffffff');
+      gallery.poolColor[i].copy(tint).multiplyScalar(light * 12); // the wall's albedo is ~0.02 linear, so the wash must be strong
+      spotAt.x += x * light;
+      spotAt.y += y * light;
+      accent.add(tint.multiplyScalar(light));
+      total += light;
+      peak = Math.max(peak, light);
+    }
+    // The one real light in the gallery follows the lit exhibits, so the fins catch their colour.
+    if (total > 0) {
+      spotAt.multiplyScalar(1 / total);
+      accent.multiplyScalar(1 / total);
+    } else spotAt.set(GALLERY.x, pose.ly, 0);
+    spot.position.set(spotAt.x, spotAt.y + 3.6, 3.2);
+    spot.target.position.set(spotAt.x, spotAt.y + 0.4, 0);
+    spot.color.copy(accent.getHex() ? accent : NEUTRAL);
+    spot.intensity = GALLERY_POSE.spot * peak;
+  };
 
-  const place = (pose: Pose, time: number, w: number, h: number) => {
+  const place = (pose: Pose, chapter: Chapter, time: number, w: number, h: number) => {
     const az = pose.az + pointer.x * 0.07;
     const pol = pose.pol + pointer.y * 0.04;
-    look.set(0, pose.ty, 0);
-    camera.position.set(Math.sin(pol) * Math.sin(az), Math.cos(pol), Math.sin(pol) * Math.cos(az)).multiplyScalar(pose.radius).add(look);
+    look.set(pose.lx, pose.ly, pose.lz);
+    camera.position.setFromSphericalCoords(pose.radius, pol, az).add(look);
     camera.lookAt(look);
+    camera.fov = pose.fov;
     camera.setViewOffset(w, h, -pose.vx * w, pose.vy * h, w, h);
 
     const t = time / 1000;
     instrument.pivot.rotation.x = pose.prism + Math.sin(t * 0.33) * 0.05;
     instrument.turntable.rotation.y = pose.turn + Math.sin(t * 0.19) * 0.035;
+
+    key.intensity = pose.key;
+    key.color.copy(NEUTRAL).lerp(TUNGSTEN, pose.warm);
+    key.position.setFromSphericalCoords(12, Math.PI / 2 - pose.keyEl, pose.keyAz);
+    rim.intensity = pose.rim;
+    wash.intensity = pose.wash;
+    scene.environmentIntensity = pose.env;
+    scene.environmentRotation.y = pose.envRot;
+    fog.density = pose.fog;
+    room.setSlot(pose.slot);
+    reflection.uniforms.uReflect.value = pose.reflect;
+
+    if (chapter === CHAPTER.gallery) lightGallery(pose);
+    else spot.intensity = pose.spot;
 
     // The caustic follows the prism: it slides along the floor and fans wider or narrower as the angle changes.
     const swing = Math.sin(instrument.pivot.rotation.x * 1.6);
@@ -387,12 +642,35 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
     causticMaterial.uniforms.uSpread.value = 0.75 + 0.25 * Math.cos(instrument.pivot.rotation.x * 2.1);
     causticMaterial.uniforms.uIntensity.value = pose.caustic * 0.5;
     causticMaterial.uniforms.uTime.value = t;
-    if (shaft) (shaft.material as THREE.ShaderMaterial).uniforms.uTime.value = t;
+    if (shaft) {
+      shaft.material.uniforms.uTime.value = t;
+      shaft.material.uniforms.uIntensity.value = pose.haze;
+    }
   };
 
-  // Compile every program up front (in parallel where the driver allows), so the first scroll never stalls.
-  place(current, performance.now(), width, height);
+  const draw = () => {
+    if (shown !== CHAPTER.gallery) {
+      shadows.update();
+      reflection.update(camera, look);
+      renderer.shadowMap.needsUpdate = true;
+    }
+    renderer.render(scene, camera);
+  };
+
+  // Compile every program up front with every set visible (in parallel where the driver allows), so neither the
+  // first scroll nor the first chapter change stalls.
+  room.group.visible = gallery.group.visible = true;
+  place(current, CHAPTER.hero, performance.now(), width, height);
   await renderer.compileAsync(scene, camera);
+  await breathe();
+  // compileAsync misses the passes' own programs (contact-shadow depth, mirror, shadow map); compile them one task
+  // at a time here instead of in one long first frame.
+  shadows.update();
+  await breathe();
+  reflection.update(camera, look);
+  await breathe();
+  renderer.shadowMap.needsUpdate = true;
+  renderer.render(scene, camera);
   await breathe();
 
   let frame = 0;
@@ -409,18 +687,21 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
     const dt = Math.min(time - last, 100);
     last = time;
 
-    resolvePose(target, input.inContact, input.hero, input.contact);
+    if (input.chapter !== shown) {
+      show(input.chapter);
+      snap = true; // a new set is a cut, never a glide
+    }
+    resolvePose(target, input, input.exhibits);
     // Frame-rate independent easing toward the scroll-driven pose; snap when the stage has just come back on screen.
     const k = snap ? 1 : 1 - Math.exp(-dt / 160);
     snap = false;
-    for (const key of KEYS) current[key] += (target[key] - current[key]) * k;
+    for (const key of POSE_KEYS) current[key] += (target[key] - current[key]) * k;
     const kp = 1 - Math.exp(-dt / 450);
     pointer.x += (input.px - pointer.x) * kp;
     pointer.y += (input.py - pointer.y) * kp;
 
-    place(current, time, width, height);
-    shadows.update();
-    renderer.render(scene, camera);
+    place(current, shown as Chapter, time, width, height);
+    draw();
 
     if (dt < 100) {
       samples += 1;
@@ -458,10 +739,10 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
   document.addEventListener('visibilitychange', onVisibility);
 
   // First frame now, so the canvas can fade in over the poster with real content.
-  resolvePose(current, input.inContact, input.hero, input.contact);
-  place(current, performance.now(), width, height);
-  shadows.update();
-  renderer.render(scene, camera);
+  show(input.chapter);
+  resolvePose(current, input, input.exhibits);
+  place(current, input.chapter, performance.now(), width, height);
+  draw();
 
   return {
     setActive(next) {
@@ -471,22 +752,26 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
       run();
     },
     capture(kind, w, h) {
-      const pose = { ...POSES[kind === 'hero' ? 'heroStart' : 'contactEnd'] };
+      const chapter = kind === 'hero' ? CHAPTER.hero : CHAPTER.finale;
+      const pose = { ...(kind === 'hero' ? HERO_START : FINALE_END) };
       if (w === h) {
         pose.vx = 0;
         pose.vy = 0.02;
-        pose.radius = kind === 'hero' ? 8.4 : 8.6;
+        pose.radius = kind === 'hero' ? 8.6 : 9.2;
       }
       const ratio = renderer.getPixelRatio();
+      const before = shown as Chapter;
+      show(chapter);
       renderer.setPixelRatio(1);
       renderer.setSize(w, h, false);
+      reflection.resize(w, h);
       camera.aspect = w / h;
-      place(pose, 0, w, h);
-      shadows.update();
-      renderer.render(scene, camera);
+      place(pose, chapter, 0, w, h);
+      draw();
       const url = canvas.toDataURL('image/webp', 0.86);
       renderer.setPixelRatio(ratio);
       resize();
+      show(before);
       return url;
     },
     dispose() {
@@ -494,19 +779,21 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', onVisibility);
       shadows.dispose();
+      reflection.dispose();
+      blur.dispose();
       instrument.dispose();
-      cycGeometry.dispose();
-      cycMaterial.dispose();
+      room.dispose();
+      gallery.dispose();
       causticGeometry.dispose();
       causticMaterial.dispose();
       if (shaft) {
         shaft.geometry.dispose();
-        (shaft.material as THREE.Material).dispose();
+        shaft.material.dispose();
       }
+      key.shadow.dispose();
       envTarget.dispose();
       renderer.dispose();
     },
   };
 }
 
-export { PIVOT_Y };
