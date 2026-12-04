@@ -28,6 +28,8 @@ export type Pose = {
   keyEl: number;
   warm: number;
   rim: number;
+  /** Rim colour, from cool daylight (0) to the controlled amber of the hero (1). */
+  amber: number;
   wash: number;
   spot: number;
   /** Air and surfaces: environment intensity and yaw, the back-wall light slot, floor reflection, the spectrum
@@ -43,21 +45,28 @@ export type Pose = {
 
 export const POSE_KEYS = [
   'az', 'pol', 'radius', 'lx', 'ly', 'lz', 'vx', 'vy', 'fov', 'prism', 'turn',
-  'key', 'keyAz', 'keyEl', 'warm', 'rim', 'wash', 'spot', 'env', 'envRot', 'slot', 'reflect', 'caustic', 'fog', 'haze',
+  'key', 'keyAz', 'keyEl', 'warm', 'rim', 'amber', 'wash', 'spot', 'env', 'envRot', 'slot', 'reflect', 'caustic', 'fog', 'haze',
 ] as const satisfies readonly (keyof Pose)[];
 
-/** Hero: tungsten key from high front-left, the slot behind the prism, the object right of the headline. As the
- *  About sheet arrives the camera closes in, the prism tips toward the light and the key drops low and to the side,
- *  so the same object reads harder and cooler. */
+/** Hero: a low three-quarter view from the front left, tungsten key high on that side, an amber rim from behind
+ *  right, the object right of the headline. As the About sheet arrives the camera orbits round toward the rim and
+ *  closes in (the turntable and prism turn to show the yoke and the glass end-on), the key drops low and to the side
+ *  and the rim takes over; then, under the rising sheet, the camera travels on past the object toward the back wall.
+ *  HERO_MID is the control point the path bends toward, not a pose it stops at. */
 export const HERO_START: Pose = {
-  az: -0.44, pol: 1.3, radius: 10.2, lx: 0, ly: 1.0, lz: 0, vx: 0.27, vy: -0.03, fov: 26, prism: 0.32, turn: 0.55,
-  key: 2.3, keyAz: -0.7, keyEl: 0.78, warm: 1, rim: 70, wash: 300, spot: 0,
-  env: 0.9, envRot: 0, slot: 1, reflect: 1.1, caustic: 1, fog: 0.03, haze: 0.05,
+  az: -0.62, pol: 1.35, radius: 10.6, lx: 0, ly: 1.05, lz: 0, vx: 0.26, vy: -0.02, fov: 25, prism: 0.36, turn: 0.4,
+  key: 2.3, keyAz: -0.75, keyEl: 0.8, warm: 1, rim: 380, amber: 1, wash: 300, spot: 0,
+  env: 0.9, envRot: 0, slot: 1, reflect: 1.15, caustic: 0.7, fog: 0.03, haze: 0.05,
+};
+export const HERO_MID: Pose = {
+  az: -0.1, pol: 1.27, radius: 7.8, lx: 0, ly: 1.2, lz: 0, vx: 0.2, vy: -0.02, fov: 25, prism: 1.05, turn: 0.85,
+  key: 1.7, keyAz: -1.25, keyEl: 0.5, warm: 0.7, rim: 520, amber: 1, wash: 190, spot: 0,
+  env: 0.72, envRot: 0.35, slot: 0.7, reflect: 1.3, caustic: 0.6, fog: 0.032, haze: 0.08,
 };
 export const HERO_END: Pose = {
-  az: -0.04, pol: 1.15, radius: 7.4, lx: 0, ly: 1.12, lz: 0, vx: 0.18, vy: -0.02, fov: 26, prism: 1.25, turn: 0.95,
-  key: 1.5, keyAz: -1.45, keyEl: 0.42, warm: 0.55, rim: 150, wash: 150, spot: 0,
-  env: 0.62, envRot: 0.5, slot: 1.7, reflect: 1.3, caustic: 0.55, fog: 0.034, haze: 0.08,
+  az: 0.6, pol: 1.2, radius: 4.8, lx: 0.5, ly: 1.5, lz: -2.4, vx: 0.04, vy: 0, fov: 25, prism: 1.5, turn: 1.2,
+  key: 1.3, keyAz: -1.6, keyEl: 0.38, warm: 0.45, rim: 600, amber: 1, wash: 120, spot: 0,
+  env: 0.6, envRot: 0.6, slot: 0.5, reflect: 1.35, caustic: 0.5, fog: 0.036, haze: 0.09,
 };
 
 /** Finale: the same object at night. The camera comes down almost to the floor on the other side, the room light
@@ -65,12 +74,12 @@ export const HERO_END: Pose = {
  *  across the polished floor. */
 export const FINALE_START: Pose = {
   az: 1.1, pol: 1.22, radius: 14, lx: 0, ly: 1.1, lz: 0, vx: -0.27, vy: -0.02, fov: 24, prism: 2.2, turn: -0.1,
-  key: 0.9, keyAz: 2.2, keyEl: 0.5, warm: 1, rim: 110, wash: 60, spot: 0,
+  key: 0.9, keyAz: 2.2, keyEl: 0.5, warm: 1, rim: 110, amber: 0, wash: 60, spot: 0,
   env: 0.55, envRot: 1.6, slot: 0.6, reflect: 1.4, caustic: 0.4, fog: 0.038, haze: 0,
 };
 export const FINALE_END: Pose = {
   az: 0.66, pol: 1.43, radius: 11.6, lx: 0, ly: 1.05, lz: 0, vx: -0.27, vy: 0.01, fov: 24, prism: 2.75, turn: -0.45,
-  key: 0.55, keyAz: 2.5, keyEl: 0.28, warm: 1, rim: 90, wash: 0, spot: 520,
+  key: 0.55, keyAz: 2.5, keyEl: 0.28, warm: 1, rim: 90, amber: 0, wash: 0, spot: 520,
   env: 0.34, envRot: 1.9, slot: 0.25, reflect: 1.8, caustic: 1.25, fog: 0.042, haze: 0.11,
 };
 
@@ -79,7 +88,7 @@ export const FINALE_END: Pose = {
 export const GALLERY = { x: 200, distance: 6, rate: 0.34 } as const;
 export const GALLERY_POSE: Pose = {
   az: 0, pol: Math.PI / 2, radius: GALLERY.distance, lx: GALLERY.x, ly: 0, lz: 0, vx: 0, vy: 0, fov: 32, prism: 0, turn: 0,
-  key: 0, keyAz: 0, keyEl: 1, warm: 1, rim: 0, wash: 0, spot: 46,
+  key: 0, keyAz: 0, keyEl: 1, warm: 1, rim: 0, amber: 0, wash: 0, spot: 46,
   env: 0.5, envRot: 0, slot: 0, reflect: 0, caustic: 0, fog: 0.05, haze: 0,
 };
 
@@ -122,8 +131,18 @@ export const galleryY = (work: number) => -work * GALLERY.rate * wallSpan();
 /** How brightly an exhibit's light burns: full while its plate is centred, gone a screen and a half away. */
 export const exhibitLight = (work: number, at: number) => 1 - smoothstep(0.3, 1.5, Math.abs(work - at));
 
+// Scratch poses for the hero curve, so resolving a pose allocates nothing per frame.
+const toMid = {} as Pose;
+const fromMid = {} as Pose;
+
 export function resolvePose(out: Pose, s: Scroll, exhibits: readonly Exhibit[] = []): Pose {
-  if (s.chapter === CHAPTER.hero) return mixPose(out, HERO_START, HERO_END, easeInOut(clamp01(s.hero)));
+  if (s.chapter === CHAPTER.hero) {
+    // A quadratic Bézier through the three hero poses (de Casteljau): one smooth sweep that never pauses at the middle.
+    const t = smoothstep(0, 1, s.hero);
+    mixPose(toMid, HERO_START, HERO_MID, t);
+    mixPose(fromMid, HERO_MID, HERO_END, t);
+    return mixPose(out, toMid, fromMid, t);
+  }
   if (s.chapter === CHAPTER.finale) return mixPose(out, FINALE_START, FINALE_END, easeInOut(clamp01(s.contact)));
   Object.assign(out, GALLERY_POSE);
   out.ly = galleryY(s.work);

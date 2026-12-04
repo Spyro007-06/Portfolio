@@ -8,16 +8,20 @@ import './hero.css';
 export function Hero() {
   const ref = useRef<HTMLElement>(null);
 
-  // The hero is visible on first paint (its entrance is CSS). Scroll only eases it away as the About sheet arrives.
+  // The hero is visible on first paint (its entrance is CSS). Scroll only eases it away as the About sheet arrives, on
+  // the same progress the studio camera reads (top top → bottom top), so copy and camera move as one: the cue and the
+  // facts clear first, before the orbit brings the dial under them; the copy drifts slower than the page and dims.
   useGSAP(
     () => {
       gsap.matchMedia().add(`${MOTION} and ${DESKTOP}`, () => {
-        gsap.to('.hero__inner', {
-          yPercent: 16,
-          autoAlpha: 0.2,
-          ease: 'none',
-          scrollTrigger: { trigger: ref.current, start: 'top top', end: 'bottom top', scrub: true },
-        });
+        gsap
+          .timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: ref.current, start: 'top top', end: 'bottom top', scrub: true } })
+          .to('.hero__inner', { yPercent: 16, duration: 1 }, 0)
+          .to('.hero__copy', { autoAlpha: 0.2, duration: 1 }, 0)
+          .to('.hero__title', { yPercent: -6, duration: 1 }, 0)
+          .to('.hero__facts', { autoAlpha: 0, y: 24, duration: 0.18 }, 0)
+          .to('.hero__cue', { autoAlpha: 0, duration: 0.08 }, 0)
+          .fromTo('.hero__cue-fill', { scaleY: 0 }, { scaleY: 1, duration: 0.08 }, 0);
       });
     },
     { scope: ref },
@@ -56,6 +60,14 @@ export function Hero() {
         </div>
 
         <Render name="hero" className="hero__render" />
+
+        {/* Desktop only: a hairline in the right margin that fills as the hero starts to move, then clears. */}
+        <div className="hero__cue" aria-hidden="true">
+          <span className="label">Scroll</span>
+          <span className="hero__cue-track">
+            <span className="hero__cue-fill" />
+          </span>
+        </div>
 
         <dl className="hero__facts">
           {hero.facts.map((f) => (

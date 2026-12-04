@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CHAPTER, FINALE_END, HERO_END, HERO_START, POSE_KEYS, exhibitLight, galleryY, resolvePose, type Exhibit, type Pose, type Scroll,
+  CHAPTER, FINALE_END, HERO_END, HERO_MID, HERO_START, POSE_KEYS, exhibitLight, galleryY, resolvePose, type Exhibit, type Pose, type Scroll,
 } from './choreography.ts';
 
 const pose = (s: Scroll, exhibits: Exhibit[] = []) => resolvePose({} as Pose, s, exhibits);
@@ -24,10 +24,20 @@ test('the same scroll position always gives the same pose, whatever came before'
 });
 
 test('hero poses change continuously with scroll', () => {
+  const span = (k: (typeof POSE_KEYS)[number]) =>
+    Math.max(Math.abs(HERO_END[k] - HERO_START[k]), Math.abs(HERO_MID[k] - HERO_START[k]), Math.abs(HERO_END[k] - HERO_MID[k]));
   for (let i = 0; i < 100; i += 1) {
     const a = pose(at(CHAPTER.hero, { hero: i / 100 }));
     const b = pose(at(CHAPTER.hero, { hero: (i + 1) / 100 }));
-    for (const k of POSE_KEYS) assert.ok(Math.abs(a[k] - b[k]) <= Math.abs(HERO_END[k] - HERO_START[k]) * 0.05 + 1e-9, `${k} jumps at ${i}%`);
+    for (const k of POSE_KEYS) assert.ok(Math.abs(a[k] - b[k]) <= span(k) * 0.05 + 1e-9, `${k} jumps at ${i}%`);
+  }
+});
+
+test('the hero camera keeps moving: no scroll range where it stalls', () => {
+  for (let i = 5; i < 95; i += 1) {
+    const a = pose(at(CHAPTER.hero, { hero: i / 100 }));
+    const b = pose(at(CHAPTER.hero, { hero: (i + 1) / 100 }));
+    assert.ok(Math.abs(a.az - b.az) + Math.abs(a.radius - b.radius) > 1e-3, `camera stalls at ${i}%`);
   }
 });
 

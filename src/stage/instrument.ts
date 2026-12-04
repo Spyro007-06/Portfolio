@@ -1,7 +1,7 @@
-// "The instrument": a desk-scale optical object, modelled procedurally. A glazed stoneware plinth with an engraved
-// scale, a turned titanium bearing and stem, a brushed-titanium yoke, and a chamfered glass prism held between
-// titanium end plates on pins with knurled, coral-anodized knobs. All dimensions are in decimetres (the plinth is
-// ~27 cm across); the root sits on the floor at y = 0.
+// "The instrument": a desk-scale optical object, modelled procedurally. A glazed stoneware dial with an engraved
+// scale, floating on a turned graphite foot over a shadow reveal; a satin bearing and a chrome stem; a brushed-titanium
+// yoke; and a chamfered glass prism held between satin end plates on chrome pins with knurled, coral-anodized knobs.
+// All dimensions are in decimetres (the dial is ~27 cm across); the root sits on the floor at y = 0.
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -215,21 +215,34 @@ export function createInstrument(detail: { textureSize: number; segments: number
       map: speckleMap,
       roughness: 0.55,
       roughnessMap: glazeMap,
-      vertexColors: true, // baked occlusion, see the plinth
+      vertexColors: true, // baked occlusion, see the dial
       clearcoat: 1,
       clearcoatRoughness: 0.16,
     }),
   );
   const titanium = keep(
     new THREE.MeshPhysicalMaterial({
-      color: '#c9c9c5',
+      color: '#c3c6c9', // a touch cool, so it reads as titanium under the tungsten key rather than bronze
       metalness: 1,
-      roughness: 0.32,
+      roughness: 0.38,
       roughnessMap: brushMap,
-      anisotropy: 0.75,
+      anisotropy: 0.8,
     }),
   );
-  const titaniumPolished = keep(new THREE.MeshPhysicalMaterial({ color: '#d2cec6', metalness: 1, roughness: 0.14 }));
+  // Five metals, told apart by roughness and tint rather than by colour: mirror chrome, satin, brushed titanium,
+  // coral anodizing and dark graphite.
+  const chrome = keep(new THREE.MeshPhysicalMaterial({ color: '#e6e5e1', metalness: 1, roughness: 0.05 }));
+  const satin = keep(new THREE.MeshPhysicalMaterial({ color: '#bdbab4', metalness: 1, roughness: 0.24 }));
+  const graphite = keep(
+    new THREE.MeshPhysicalMaterial({
+      color: '#46474c',
+      metalness: 1,
+      roughness: 0.36,
+      roughnessMap: brushMap, // turned: the streaks run round the circumference, like lathe marks
+      clearcoat: 0.4,
+      clearcoatRoughness: 0.22,
+    }),
+  );
   const anodized = keep(
     new THREE.MeshPhysicalMaterial({
       color: '#ff5a3a',
@@ -245,11 +258,11 @@ export function createInstrument(detail: { textureSize: number; segments: number
     new THREE.MeshPhysicalMaterial({
       color: '#ffffff',
       metalness: 0,
-      roughness: 0.035,
+      roughness: 0.02,
       transmission: 1,
       thickness: 0.85,
       ior: 1.52,
-      dispersion: 4,
+      dispersion: 1.3, // a trace of spectrum at the edges, not a rainbow across the faces
       attenuationColor: new THREE.Color('#dfe4ff'),
       attenuationDistance: 2.4,
       specularIntensity: 1,
@@ -270,15 +283,35 @@ export function createInstrument(detail: { textureSize: number; segments: number
 
   const seg = detail.segments;
 
-  // Plinth: recessed underside on a foot ring, flared wall, round-over, a grooved top with a recessed centre field.
-  const plinth = mesh(
+  // Foot: turned graphite, a little smaller than the dial, with a chamfered top edge that catches one line of light and
+  // a recessed neck under the dial, so the stoneware floats over a dark shadow reveal.
+  mesh(
     lathe(
       [
-        [0, 0.035],
-        [1.15, 0.035, 0.01],
-        [1.15, 0, 0.01],
-        [1.28, 0, 0.03],
-        [1.34, 0.27, 0.05],
+        [0, 0.012],
+        [1.16, 0.012, 0.005],
+        [1.16, 0, 0.005],
+        [1.25, 0, 0.008],
+        [1.272, 0.022, 0.008],
+        [1.272, 0.098, 0.006],
+        [1.246, 0.118, 0.004],
+        [1.19, 0.118, 0.003],
+        [1.19, 0.16],
+        [0, 0.16],
+      ],
+      seg,
+    ),
+    graphite,
+  );
+
+  // Dial: flared stoneware wall, round-over, a grooved top with a recessed centre field.
+  const dial = mesh(
+    lathe(
+      [
+        [0, 0.148],
+        [1.24, 0.148, 0.004],
+        [1.3, 0.152, 0.008],
+        [1.34, 0.27, 0.04],
         [1.27, 0.32, 0.03],
         [1.09, 0.32, 0.006],
         [1.07, 0.302, 0.006],
@@ -295,18 +328,18 @@ export function createInstrument(detail: { textureSize: number; segments: number
   // Baked ambient occlusion: the glaze darkens where light cannot reach it — under the bearing's overhang, inside
   // the groove and along the foot. Stored as vertex colours, which multiply the glaze.
   {
-    const p = plinth.geometry.attributes.position;
+    const p = dial.geometry.attributes.position;
     const ao = new Float32Array(p.count * 3);
     const step = THREE.MathUtils.smoothstep;
     for (let i = 0; i < p.count; i += 1) {
       const y = p.getY(i);
       const r = Math.hypot(p.getX(i), p.getZ(i));
-      let v = 0.8 + 0.2 * step(y, 0, 0.14);
+      let v = 0.72 + 0.28 * step(y, 0.15, 0.24);
       if (y > 0.29) v *= 0.55 + 0.45 * step(r, 0.47, 0.82);
       if (y < 0.319 && r > 1.0 && r < 1.1) v *= 0.7;
       ao.fill(v, i * 3, i * 3 + 3);
     }
-    plinth.geometry.setAttribute('color', new THREE.BufferAttribute(ao, 3));
+    dial.geometry.setAttribute('color', new THREE.BufferAttribute(ao, 3));
   }
 
   // Engraved scale: 120 ticks, longer every 5° and 15°... read as a dial from any angle.
@@ -332,11 +365,11 @@ export function createInstrument(detail: { textureSize: number; segments: number
   root.add(turntable);
 
   // Bearing disc, its coral index mark, the stem and its anodized collar.
-  mesh(lathe([[0, 0.3], [0.47, 0.3, 0.012], [0.47, 0.375, 0.022], [0.41, 0.392, 0.01], [0, 0.392]], seg), titanium, turntable);
+  mesh(lathe([[0, 0.3], [0.47, 0.3, 0.012], [0.47, 0.375, 0.022], [0.41, 0.392, 0.01], [0, 0.392]], seg), satin, turntable);
   // Index pointer over the engraved scale: turning the yoke reads off the dial.
   const index = mesh(new THREE.BoxGeometry(0.68, 0.01, 0.024), anodized, turntable);
   index.position.set(0.81, 0.333, 0);
-  mesh(lathe([[0, 0.39], [0.074, 0.39, 0.01], [0.074, 0.66], [0, 0.66]], 48), titaniumPolished, turntable);
+  mesh(lathe([[0, 0.39], [0.074, 0.39, 0.01], [0.074, 0.66], [0, 0.66]], 48), chrome, turntable);
   mesh(lathe([[0.07, 0.44], [0.1, 0.44, 0.012], [0.112, 0.46, 0.01], [0.112, 0.505, 0.01], [0.1, 0.52, 0.012], [0.07, 0.52]], 64), anodized, turntable);
 
   // Yoke: a U milled from plate, bevelled, with a pin hole in each arm.
@@ -377,14 +410,14 @@ export function createInstrument(detail: { textureSize: number; segments: number
   const plate = extrude(spider(1.07, 0.07, 0.034), 0.03, 0.008);
   plate.rotateY(Math.PI / 2);
   for (const s of [-1, 1]) {
-    const p = mesh(plate.clone(), titanium, pivot);
+    const p = mesh(plate.clone(), satin, pivot);
     p.position.x = s * (prismLength / 2 + 0.045);
   }
   keep(plate);
 
   const pin = new THREE.CylinderGeometry(0.026, 0.026, 0.3, 32);
   pin.rotateZ(Math.PI / 2);
-  for (const s of [-1, 1]) mesh(pin.clone(), titaniumPolished, pivot).position.x = s * 1.07;
+  for (const s of [-1, 1]) mesh(pin.clone(), chrome, pivot).position.x = s * 1.07;
   keep(pin);
 
   // Knurled knobs: a lathe profile whose radius is displaced into 40 straight ridges across the grip band.

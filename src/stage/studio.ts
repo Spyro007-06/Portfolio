@@ -55,9 +55,9 @@ function studioEnvironment(renderer: THREE.WebGLRenderer) {
   add(new THREE.BoxGeometry(30, 18, 30), '#2c2d32', 1, [0, 8.5, 0]);
   add(new THREE.PlaneGeometry(30, 30), '#101114', 1, [0, 0.02, 0], [0, 10, 0]); // polished floor
   add(new THREE.PlaneGeometry(30, 18), '#1c1d21', 1, [0, 9, BACK_WALL], [0, 9, 10]); // back wall
-  add(new THREE.PlaneGeometry(0.4, 18), '#ffe3c8', 7, [SLOT_X, 9, BACK_WALL + 0.05], [SLOT_X, 9, 10]); // light slot
+  add(new THREE.PlaneGeometry(0.4, 2.4), '#ffe3c8', 7, [SLOT_X, 1.2, BACK_WALL + 0.05], [SLOT_X, 1.2, 10]); // light slot (its lit lower part)
   add(new THREE.PlaneGeometry(10, 5), '#fff3e6', 9, [-3.5, 7.5, 5], [0, 1, 0]); // key softbox, high front-left
-  add(new THREE.PlaneGeometry(12, 3.5), '#f4f1ec', 1.4, [1, 2.6, 10], [0, 1, 0]); // broad front fill, behind the camera
+  add(new THREE.PlaneGeometry(18, 3.5), '#f4f1ec', 2, [-2, 2.6, 10], [0, 1, 0]); // broad front fill round the camera's side: the soft fill
   add(new THREE.PlaneGeometry(1.4, 9), '#dde5ff', 6, [7, 4, -1.6], [0, 1, 0]); // cool strip, right
   add(new THREE.PlaneGeometry(9, 2.4), '#ffffff', 2.6, [0, 7, -5], [0, 1, 0]); // high back light, for the top edges
   add(new THREE.PlaneGeometry(3.2, 2.2), '#ff684a', 1.8, [3.4, 0.9, 6], [0, 1, 0]); // coral bounce card, low front-right
@@ -314,8 +314,9 @@ const shaftShader = {
 /* ---------- sets ---------- */
 
 /** The room around the instrument: a polished concrete floor, a graphite back wall with a band of vertical fins behind
- *  and right of the object (the copy side of the wall stays plain), and a full-height light slot the prism stands in
- *  front of, so the glass always has a bright line to bend. */
+ *  and right of the object (the copy side of the wall stays plain), and a light slot the prism stands in front of, so
+ *  the glass always has a bright line to bend. The slot is lit from a floor recess and fades out by head height, so
+ *  nothing bright runs up behind the navigation. */
 function buildRoom(scene: THREE.Scene, textureSize: number) {
   const group = new THREE.Group();
   scene.add(group);
@@ -343,8 +344,14 @@ function buildRoom(scene: THREE.Scene, textureSize: number) {
   fins.receiveShadow = true;
 
   const slotColor = new THREE.Color('#ffe3c8');
-  const slotMaterial = new THREE.MeshBasicMaterial({ color: slotColor.clone() });
-  const slotGeometry = new THREE.PlaneGeometry(0.075, 30);
+  const slotMaterial = new THREE.MeshBasicMaterial({ color: slotColor.clone(), vertexColors: true });
+  const slotGeometry = new THREE.PlaneGeometry(0.075, 30, 1, 60);
+  {
+    const p = slotGeometry.attributes.position;
+    const fade = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i += 1) fade.fill(1 - THREE.MathUtils.smoothstep(p.getY(i) + 15, 0.8, 2.3), i * 3, i * 3 + 3);
+    slotGeometry.setAttribute('color', new THREE.BufferAttribute(fade, 3));
+  }
   const slot = new THREE.Mesh(slotGeometry, slotMaterial);
   slot.position.set(SLOT_X, 15, BACK_WALL + 0.02);
   slot.layers.enable(MIRROR_LAYER);
@@ -440,6 +447,8 @@ const breathe = () => new Promise<void>((resolve) => requestAnimationFrame(() =>
 
 const NEUTRAL = new THREE.Color('#f3f1ff');
 const TUNGSTEN = new THREE.Color('#ffd9b0');
+const DAYLIGHT = new THREE.Color('#cdd6ff'); // the finale's cool rim
+const AMBER = new THREE.Color('#ff8a52');
 
 /**
  * `period` is the display's measured frame period in ms. Load is judged against it, never more strictly than 60 Hz, so a
@@ -469,8 +478,9 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
   const room = buildRoom(scene, textureSize);
   const gallery = buildGallery(scene);
 
-  // Lights. Key: the sun of the room, the only shadow caster. Rim: cool, from behind right. Wash: a pool on the back
-  // wall behind the object. Spot: overhead for the finale, and the moving gallery light behind Selected Work.
+  // Lights. Key: the sun of the room, the only shadow caster. Rim: from behind right, amber in the hero and cool at
+  // night. Fill: the front softbox in the environment. Wash: a pool on the back wall behind the object. Spot:
+  // overhead for the finale, and the moving gallery light behind Selected Work.
   const key = new THREE.DirectionalLight('#fff1e0', 2.2);
   key.castShadow = true;
   key.shadow.mapSize.setScalar(high ? 2048 : 1024);
@@ -563,6 +573,16 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
       if (chapter === CHAPTER.finale) aimShaft(new THREE.Vector3(0, 9.6, 0.3), new THREE.Vector3(0, -0.2, 0));
       else aimShaft(new THREE.Vector3(5.2, 8.4, -4.6), new THREE.Vector3(0, 0.6, 0.2));
     }
+    // The hero's rim is an amber light 45° up behind the object, with a cutoff: it edges the yoke and the glass, its
+    // mirror image off the dial and the polished floor passes above the camera, and it is spent before it reaches the
+    // floor in front, so nothing glares up under the copy. At night it is the finale's wide, cool light.
+    const hero = chapter === CHAPTER.hero;
+    if (hero) rim.position.set(3.0, 5.4, -4.0);
+    else rim.position.set(4.5, 5.5, -4.2);
+    rim.target.position.set(0, hero ? 1.7 : 1.2, 0);
+    rim.angle = hero ? 0.36 : 0.5;
+    rim.penumbra = hero ? 0.8 : 1;
+    rim.distance = hero ? 8 : 0;
     if (!inGallery) {
       spot.position.set(0, 9.5, 0.4);
       spot.target.position.set(0, 0.6, 0);
@@ -623,6 +643,7 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
   };
 
   const place = (pose: Pose, chapter: Chapter, time: number, w: number, h: number) => {
+    // A real mouse leans the camera a little, turns the object a few degrees and moves the key with it.
     const az = pose.az + pointer.x * 0.07;
     const pol = pose.pol + pointer.y * 0.04;
     look.set(pose.lx, pose.ly, pose.lz);
@@ -633,12 +654,13 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
 
     const t = time / 1000;
     instrument.pivot.rotation.x = pose.prism + Math.sin(t * 0.33) * 0.05;
-    instrument.turntable.rotation.y = pose.turn + Math.sin(t * 0.19) * 0.035;
+    instrument.turntable.rotation.y = pose.turn + Math.sin(t * 0.19) * 0.035 + pointer.x * 0.06;
 
     key.intensity = pose.key;
     key.color.copy(NEUTRAL).lerp(TUNGSTEN, pose.warm);
-    key.position.setFromSphericalCoords(12, Math.PI / 2 - pose.keyEl, pose.keyAz);
+    key.position.setFromSphericalCoords(12, Math.PI / 2 - pose.keyEl + pointer.y * 0.05, pose.keyAz + pointer.x * 0.12);
     rim.intensity = pose.rim;
+    rim.color.copy(DAYLIGHT).lerp(AMBER, pose.amber);
     wash.intensity = pose.wash;
     scene.environmentIntensity = pose.env;
     scene.environmentRotation.y = pose.envRot;
@@ -659,6 +681,7 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
     if (shaft) {
       shaft.material.uniforms.uTime.value = t;
       shaft.material.uniforms.uIntensity.value = pose.haze;
+      shaft.material.uniforms.uColor.value.copy(rim.color);
     }
   };
 

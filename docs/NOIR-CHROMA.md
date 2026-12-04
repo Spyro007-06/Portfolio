@@ -412,3 +412,131 @@ A cold run with boot marks found where the time went:
 - **HH Goa 2026:** the repository's commits are by other accounts, so Tharun's part is not stated.
 - **AHAL AI:** there is no link. A public `AHAL-V2` repository exists, but its connection to AHAL AI is unverified.
 - **Certification:** the issuer is unknown. It reads "Verified certificate".
+
+# Phase 4 — the hero
+
+## 19. Phase 4 audit (2026-12-04)
+
+Hero only. Findings before any change, from the code and from real-GPU captures at 1440×900, 1920×1080, 1280×720,
+768×1024 and 375×812:
+
+- **The sculpture was strong, so it was kept.** It is a specific object (a stoneware dial with an engraved scale, a titanium yoke, a glass prism, coral knobs), not a generic primitive. Its weaknesses were in its finish and its base:
+  - The plinth sat straight on the floor. With no shadow line under it, the base read as a bowl.
+  - The two titanium finishes (roughness 0.32 and 0.14, the same warm tint) looked alike and turned bronze under the tungsten key. Nothing chrome, satin or dark stood beside them.
+  - Glass dispersion 4 spread a rainbow across the prism's faces.
+- **Light and environment.**
+  - The rim was cool and weak (70–150), so there was no orange rim and the object's back edge merged with the wall.
+  - The back-wall light slot ran the full height of the room, up behind the navigation.
+  - The front fill was a narrow strip behind the camera, so the yoke's shadow side went flat.
+  - Latent: since three r163, a material lit through `scene.environment` takes `scene.environmentIntensity` and ignores its own `envMapIntensity`. The floor's 0.4 and the glass's 1.35 have never applied.
+- **Camera.** Two key poses, eased in and out. The camera dollied in from 10.2 to 7.4 with 23° of orbit, slow at both ends, and stopped short of the object. It never showed the yoke end-on or moved past the object.
+- **Choreography.** One scrubbed tween moved and dimmed the whole hero block. There was no scroll cue, and the facts row stayed in place while the camera brought the dial under it.
+- **Layout.** The headline was sized by width only. At 1280×720 that left the facts row below the fold.
+- **Kept as they were, with no demonstrated reason to change:** asset loading (posters preloaded, the studio chunk lazy and wide-only), the still render on phones and portrait tablets, reduced motion, context-loss handling, disposal, adaptive resolution and the renderer settings. The line-mask headline reveal followed by the lead and the buttons was already in place and is unchanged.
+
+## 20. What Phase 4 changed
+
+- **Sculpture** (`instrument.ts`): the same object, refined.
+  - A turned graphite foot with a chamfered top edge and a recessed neck. The stoneware dial now floats over a dark shadow reveal.
+  - Five metals, told apart by roughness and tint rather than colour:
+    - mirror chrome (roughness 0.05) for the stem and the pins;
+    - satin (0.24) for the bearing and the end plates;
+    - brushed titanium (0.38, anisotropic, a cooler tint) for the yoke;
+    - coral anodizing for the knobs (unchanged);
+    - graphite (0.36, with lathe-mark roughness and a clear coat) for the foot.
+  - Glass roughness 0.035 → 0.02, and dispersion 4 → 1.3: a trace of spectrum at the edges.
+  - The baked occlusion moved up to the dial's new underside.
+- **Light and environment** (`studio.ts`, `choreography.ts`).
+  - The rim is amber (#ff8a52) in the hero and the cool daylight colour at night, through a new `amber` pose key. In the hero it sits 45° up behind the object with an 8-unit cutoff: it edges the yoke and the glass, and is spent before it reaches the floor in front of the copy.
+  - The soft fill is the front softbox in the environment, now wider (18) and brighter (2), on the camera's side.
+  - The light slot is lit from a floor recess and fades out by head height, both in the room and in the environment, so nothing bright runs up behind the navigation.
+  - No new lights, bloom or particles. The floor stays dark and neutral: an amber strip in the environment was tried and removed, because it tinted the floor brown.
+- **Camera** (`choreography.ts`).
+  - Opening: a lower three-quarter view (azimuth −0.62, polar 1.35), with the object right of the headline.
+  - Scroll: a quadratic Bézier through three poses (de Casteljau on `smoothstep` progress), so the camera never pauses at the middle. It orbits about 70° toward the rim and closes from 10.6 to 4.8. Under the rising About sheet it rises and travels on past the object toward the back wall. Meanwhile the turntable and the prism turn to show the yoke and the glass end-on, the key drops low, and the rim takes over.
+  - Two scratch poses, so resolving a pose still allocates nothing per frame.
+  - Pointer, fine pointer only: the existing camera lean, plus a few degrees of turntable yaw and a small shift of the key light. Nothing on touch or under reduced motion.
+- **Copy and choreography** (`Hero.tsx`, `hero.css`).
+  - One scrubbed timeline on the camera's own progress (`top top` → `bottom top`):
+    - the scroll cue fills and clears in the first 8 %;
+    - the facts fade out by 18 %, before the orbit brings the dial under them;
+    - the headline drifts up slightly while the block drifts down;
+    - the copy dims to 0.2.
+    - Everything reverses exactly.
+  - A desktop scroll cue in the right margin: a vertical label, and a hairline that fills with scroll progress. It is hidden on stacked layouts.
+  - The entrance animations of the facts and the cue moved to their children, so CSS and GSAP never animate the same element.
+  - The headline is sized by width and capped at 12 svh, and short landscape screens get a tighter rhythm, so the facts stay above the fold at 1280×720.
+  - The lead is 28.5 em wide (it was 38 ch). An em width does not change when the web font swaps in, so the line breaks do not either.
+  - Each headline line box is exactly one line high (`height: 1lh`, content-box so the mask's padding stays outside it). The fallback fonts made each line about 2 px taller, and the vertically centred copy moved when the web fonts arrived. Fallback and web fonts now give the same hero layout, to the pixel, at all 21 viewports checked (320×640 to 2560×1440). No headline line wraps at any of them.
+  - The buttons are the global `.btn` components and are unchanged.
+- **Posters.** `hero-wide`, `hero-square`, `contact-wide` and `contact-square.webp` were re-rendered from the new scene. Each is 4–9 % smaller.
+- **Tests.** Hero continuity now spans three poses, and a new test checks that the camera never stalls.
+
+## 21. Phase 4 verification (measured 2026-12-04)
+
+**Method.** The baseline is a production build of `c13128e` served from a separate worktree. Both builds were measured the same way as in section 17:
+
+- headless Chrome over CDP, with WebGL on the real GPU (*ANGLE, Intel Iris Xe, Direct3D11*);
+- desktop at 1440×900 and DPR 1.25; phone at 375×812, DPR 3, touch emulated;
+- a fresh profile for every cold load;
+- runs interleaved, before then after (phone runs in both orders).
+
+**Desktop: 3 interleaved pairs, ranges (median).**
+
+| Desktop | Before | After |
+|---|---|---|
+| Cold load: LCP | 1.35–1.44 s (1.41) | 1.30–1.66 s (1.38) |
+| Cold load: CLS | 0.0007–0.0011, nav text only | 0.0007–0.0009, nav text only |
+| Cold load: longest task | 554–755 ms | 573–709 ms |
+| Cold load: studio live | 4.60–4.69 s | 4.59–4.92 s |
+| Warm load: LCP / studio live | 284–300 ms / 1.79–1.85 s | 304–320 ms / 1.80–1.85 s |
+| Hero scroll, p95 | 16.9–17.0 ms | 16.9–17.2 ms |
+| Gallery, first / second pass, p95 | 33.3–33.4 / 16.9–17.0 ms | 33.3 / 16.9 ms |
+| Finale scroll, p95 | 16.8–33.4 ms | 17.1–33.2 ms |
+
+- **Frame cost.** Uncapped hero frames (vsync and the frame-rate limit off), median per frame:
+  - at rest: 4.2–4.8 ms after, against 5.1–5.7 ms before;
+  - scrolling: 6.6–7.4 ms after, against 6.8–9.4 ms before.
+  - The p95 of this bench swings by tens of ms between runs, so it is not compared.
+- **Bundles.** Raw and gzip -9:
+
+  | Bundle | Before | After |
+  |---|---|---|
+  | Studio chunk | 545.6 kB / 138.5 kB | 546.4 kB / 138.7 kB |
+  | Main script | 454.2 kB / 150.5 kB | 455.0 kB / 150.7 kB |
+  | CSS | 35.8 kB / 8.0 kB | 36.8 kB / 8.2 kB |
+
+- **Draw calls.** One mesh was added (the foot). Like the rest of the object, it is drawn in the main, contact-shadow and floor-reflection passes. There are no new lights, render passes or textures.
+- **First drafts were not shipped.** A first version measured a desktop CLS of 0.006–0.011, from the hero re-wrapping and re-centring when the web fonts swapped in. The em-width lead and the one-line headline boxes removed it; that is the build measured above.
+
+**Phone: 10 interleaved pairs (5 in each order).**
+
+- Cold-load LCP is the still render. Medians are 1.42 s before and 1.54 s after. The ranges overlap (1.27–1.57 s before, 1.32–1.80 s after), and the difference is not significant at this sample size.
+- Longest task: equal once the order is reversed (552–598 ms after against 570–579 ms before).
+- CLS:
+  - 0 in all 10 runs before; 0 in 7 runs after, and about 0.010 in 3.
+  - The cause predates this phase. The phone lead fills the column and wraps to 5 lines in the fallback font and 6 in Inter, so the still render drops about 25–28 px when Inter arrives. It does so in both builds.
+  - A run records it only if the render painted before the font arrived.
+- Warm load: LCP 0.16–0.24 s in both.
+- The studio is never requested.
+
+**Checks.**
+
+- Fallback and web fonts give the same hero geometry, to the pixel, at 21 viewports from 320×640 to 2560×1440. No headline line wraps at any of them.
+- The facts end above the fold at 1280×720 (691 px), 1366×768 (738), 1024×768 (737), 1440×900 (864) and 1920×1080 (1040).
+- Reverse scroll from 100 % to 0 % restores every opacity and transform exactly.
+- The pointer is read only under `(hover: hover) and (pointer: fine)`, so it changes nothing on touch screens.
+- Reduced motion: no studio chunk, the poster is shown, and the cue is static.
+- Phone and portrait tablet: stacked layout with the square poster, and the cue is hidden.
+- `npx tsc -b`, `npx oxlint` and `npm test` (7 of 7) pass, and `npm run build` completes.
+
+**Not measured:** real phones, Safari, Firefox, and high-refresh displays.
+
+## 22. Phase 4 known limitations
+
+- **Stacked branch.** It is built on Phase 3 (PR #14), which is not merged yet.
+- **The finale shares the object.** The finale behind Contact uses the same instrument, so it also gets the new materials, the foot and the shorter light slot. Its rim stays the cool daylight colour, and its poster (`contact-*.webp`) was re-rendered.
+- **`envMapIntensity` is still not applied.** The floor's and the glass's values are ignored by three r163+ (see section 19). The look was tuned with that behaviour, so it was left as it is.
+- **Bearing disc.** It reads a little dark at the opening angle.
+- **Phone font swap.** On phones the lead re-wraps when Inter arrives (section 21). This predates Phase 4. The clean fix is a metric-matched fallback font for the whole site, which is a global typography change and outside this phase.
+- **`1lh` support.** It needs Chrome 109, Safari 16.4 or Firefox 120. Older browsers ignore it and keep the old behaviour.
