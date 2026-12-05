@@ -1,37 +1,6 @@
-.work {
-  overflow: clip;
-}
-
 .work__intro-grid {
   row-gap: 32px;
   align-items: end;
-}
-
-.work__core {
-  display: none;
-}
-
-/* Desktop: open space above the title, where the sculpture squares up before the first project. */
-@media (min-width: 1024px) {
-  .work__intro-grid {
-    grid-template-rows: minmax(clamp(240px, 40vh, 440px), auto) auto;
-  }
-
-  .work__core {
-    position: relative;
-    display: block;
-    grid-column: 1 / span 7;
-    grid-row: 1;
-    align-self: stretch;
-  }
-
-  .work__title {
-    grid-row: 2;
-  }
-
-  .work__intro {
-    grid-row: 1 / span 2;
-  }
 }
 
 .work__title {
@@ -63,19 +32,173 @@
 }
 
 .work__list {
-  --list-gap: clamp(120px, 17vw, 260px);
   display: grid;
-  gap: var(--list-gap);
+  gap: clamp(120px, 15vw, 240px);
   margin-top: clamp(96px, 12vw, 180px);
 }
 
-.project__grid {
-  row-gap: 36px;
-  align-items: start;
+/* ---------- a station: the project's head on the spine ---------- */
+
+.project__head {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px clamp(20px, 3vw, 48px);
+  padding-bottom: clamp(24px, 3vw, 40px);
+  margin-bottom: clamp(32px, 4vw, 56px);
+  border-bottom: 1px solid var(--rule);
 }
 
-.project__core {
-  display: none;
+.project__head > .node {
+  --loop: clamp(56px, 5.6vw, 92px);
+  top: calc(50% - clamp(12px, 1.5vw, 20px));
+}
+
+.project__index {
+  font-family: var(--font-display);
+  font-size: var(--step-5);
+  font-weight: 400;
+  letter-spacing: -0.06em;
+  line-height: 0.78;
+  color: var(--accent);
+}
+
+.project__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-bottom: 12px;
+}
+
+.project__title {
+  font-size: var(--step-4);
+  letter-spacing: -0.045em;
+  line-height: 0.95;
+}
+
+.project__kicker {
+  max-width: 16em;
+  font-size: var(--step-2);
+  line-height: 1.1;
+  text-align: right;
+  color: var(--fg-2);
+}
+
+/* ---------- plate and text, side by side or one above the other ---------- */
+
+.project__body {
+  row-gap: 40px;
+  align-items: center;
+}
+
+.project__text {
+  display: grid;
+  gap: 28px;
+  align-content: start;
+}
+
+.project__plate {
+  aspect-ratio: var(--ratio);
+}
+
+.project--finance {
+  --ratio: 800 / 680;
+}
+
+.project--voice {
+  --ratio: 1050 / 450;
+}
+
+.project--goa {
+  --ratio: 640 / 800;
+}
+
+.project--music {
+  --ratio: 1;
+}
+
+.project--placement {
+  --ratio: 800 / 500;
+}
+
+.project--agri {
+  --ratio: 880 / 400;
+}
+
+@media (min-width: 1024px) {
+  .project--left .project__plate {
+    grid-column: 1 / span 7;
+  }
+
+  .project--left .project__text {
+    grid-column: 9 / span 4;
+  }
+
+  .project--right .project__plate {
+    grid-column: 6 / span 7;
+    grid-row: 1;
+  }
+
+  .project--right .project__text {
+    grid-column: 1 / span 4;
+    grid-row: 1;
+  }
+
+  /* The portrait card and the square record take less width, so the page keeps its rhythm. */
+  .project--goa .project__plate,
+  .project--music .project__plate {
+    grid-column-end: span 5;
+  }
+
+  .project--goa.project--right .project__plate,
+  .project--music.project--right .project__plate {
+    grid-column-start: 7;
+  }
+
+  .project--goa.project--left .project__text,
+  .project--music.project--left .project__text {
+    grid-column: 7 / span 5;
+  }
+
+  .project--goa.project--right .project__text,
+  .project--music.project--right .project__text {
+    grid-column: 1 / span 5;
+  }
+
+  .project--wide .project__plate {
+    grid-column: 1 / -1;
+  }
+
+  .project--wide .project__text {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--gutter);
+    align-items: start;
+  }
+}
+
+@media (max-width: 1023.98px) {
+  .work__title,
+  .work__intro,
+  .project__plate,
+  .project__text {
+    grid-column: 1 / -1;
+  }
+
+  .project__head {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .project__kicker {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+
+  .project--goa .project__plate {
+    max-height: 80vh;
+    width: min(100%, 64vh);
+  }
 }
 
 /* ---------- the plate ---------- */
@@ -88,7 +211,7 @@
   outline-offset: 8px;
 }
 
-/* Each plate hangs a little off the gallery wall: a soft shadow below it that deepens as its frame opens. */
+/* Each plate floats a little off the page: a soft shadow below it that deepens as its frame opens. */
 .project__plate::before {
   content: '';
   position: absolute;
@@ -147,43 +270,6 @@
 }
 
 /* ---------- the text ---------- */
-
-.project__text {
-  display: grid;
-  gap: 28px;
-  align-content: start;
-}
-
-.project__index {
-  display: block;
-  font-family: var(--font-display);
-  font-size: var(--step-4);
-  font-weight: 400;
-  letter-spacing: -0.05em;
-  line-height: 0.8;
-  color: var(--accent);
-  margin-bottom: 26px;
-}
-
-.project__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-  margin-bottom: 14px;
-}
-
-.project__title {
-  font-size: var(--step-3);
-  letter-spacing: -0.04em;
-  line-height: 1;
-}
-
-.project__kicker {
-  margin-top: 10px;
-  font-size: var(--step-2);
-  line-height: 1.1;
-  color: var(--fg-2);
-}
 
 .project__facts {
   display: grid;
@@ -515,218 +601,3 @@
   }
 }
 
-/* ---------- six compositions (desktop) ---------- */
-
-@media (min-width: 1024px) {
-  /* Every project keeps a place for the sculpture (`.project__core`), each in its own spot in the composition. */
-  .project__core {
-    display: block;
-    align-self: stretch;
-  }
-
-  /* 01 — split: a large paper plate, the story set low beside it; the sculpture under the plate, left of the story. */
-  .project--finance .project__grid {
-    grid-template-rows: auto minmax(clamp(280px, 40vh, 440px), auto);
-  }
-
-  .project--finance .project__plate {
-    grid-column: 1 / span 7;
-    grid-row: 1;
-    aspect-ratio: 800 / 680;
-  }
-
-  .project--finance .project__core {
-    grid-column: 1 / span 7;
-    grid-row: 2;
-  }
-
-  .project--finance .project__text {
-    grid-column: 9 / span 4;
-    grid-row: 1 / span 2;
-    align-self: end;
-  }
-
-  /* 02 — panorama: the name and the sculpture above the full pipeline, the story beneath it. */
-  .project--voice .project__text {
-    display: contents;
-  }
-
-  .project--voice .project__head {
-    grid-column: 1 / span 6;
-    grid-row: 1;
-    align-self: end;
-  }
-
-  .project--voice .project__core {
-    grid-column: 7 / -1;
-    grid-row: 1;
-    min-height: clamp(280px, 38vh, 420px);
-  }
-
-  .project--voice .project__plate {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    aspect-ratio: 1050 / 450;
-  }
-
-  .project--voice .project__desc {
-    grid-column: 1 / span 6;
-    grid-row: 3;
-  }
-
-  .project--voice .project__aside {
-    grid-column: 8 / span 5;
-    grid-row: 3;
-  }
-
-  /* 03 — portrait: the card on the right; on the left the sculpture above and the title below. */
-  .project--goa .project__grid {
-    grid-template-rows: minmax(clamp(260px, 34vh, 380px), auto) auto;
-  }
-
-  .project--goa .project__plate {
-    grid-column: 7 / span 6;
-    grid-row: 1 / span 2;
-    align-self: center;
-    aspect-ratio: 640 / 800;
-  }
-
-  .project--goa .project__core {
-    grid-column: 1 / span 5;
-    grid-row: 1;
-  }
-
-  .project--goa .project__text {
-    grid-column: 1 / span 5;
-    grid-row: 2;
-    align-self: end;
-  }
-
-  .project--goa .project__title {
-    font-size: var(--step-4);
-  }
-
-  /* 04 — triptych: name, record, details. */
-  .project--music .project__text {
-    display: contents;
-  }
-
-  .project--music .project__head {
-    grid-column: 1 / span 3;
-    grid-row: 1;
-  }
-
-  .project--music .project__plate {
-    grid-column: 4 / span 6;
-    grid-row: 1 / span 2;
-    aspect-ratio: 1;
-  }
-
-  .project--music .project__desc {
-    grid-column: 10 / span 3;
-    grid-row: 1;
-  }
-
-  .project--music .project__aside {
-    grid-column: 10 / span 3;
-    grid-row: 2;
-    align-self: end;
-  }
-
-  .project--music .project__head,
-  .project--music .project__desc {
-    padding-top: 6px;
-  }
-
-  /* 05 — offset: the text rides high on the left, the plate drops in from the right. */
-  .project--placement .project__plate {
-    grid-column: 5 / span 8;
-    grid-row: 1;
-    aspect-ratio: 800 / 500;
-    margin-top: clamp(60px, 8vw, 140px);
-  }
-
-  .project--placement .project__text {
-    grid-column: 1 / span 4;
-    grid-row: 1;
-  }
-
-  /* Placement's sculpture hangs in the drop above its plate: the gap before the project and the plate's offset. */
-  .project--placement .project__core {
-    grid-column: 6 / span 7;
-    grid-row: 1;
-    align-self: start;
-    height: calc(var(--list-gap) + clamp(60px, 8vw, 140px) - 40px);
-    margin-top: calc(40px - var(--list-gap));
-  }
-
-  /* Music: left of the record, under its title. */
-  .project--music .project__core {
-    grid-column: 1 / span 3;
-    grid-row: 2;
-  }
-
-  /* Bhoomi: beside the panel, under the map. */
-  .project--agri .project__core {
-    grid-column: 7 / span 6;
-    grid-row: 2;
-  }
-
-  /* 06 — overlap: a wide contour map, the text set on an ink panel over its corner. */
-  .project--agri .project__plate {
-    grid-column: 3 / -1;
-    grid-row: 1;
-    aspect-ratio: 880 / 400;
-  }
-
-  .project--agri .project__text {
-    position: relative;
-    grid-column: 1 / span 5;
-    grid-row: 2;
-    margin-top: calc(-1 * clamp(80px, 11vw, 180px));
-    padding: clamp(28px, 3vw, 44px) clamp(28px, 3vw, 44px) 0 0;
-    background: var(--bg);
-  }
-}
-
-@media (max-width: 1023.98px) {
-  .work__title,
-  .work__intro,
-  .project__plate,
-  .project__text {
-    grid-column: 1 / -1;
-  }
-
-  .project--finance .project__plate {
-    aspect-ratio: 800 / 680;
-  }
-
-  .project--goa .project__plate {
-    aspect-ratio: 640 / 800;
-    max-height: 80vh;
-    width: min(100%, 64vh);
-  }
-
-  .project--music .project__plate {
-    aspect-ratio: 1;
-  }
-
-  .project--placement .project__plate {
-    aspect-ratio: 800 / 500;
-  }
-
-  /* Panoramas bleed to the screen edges on narrow screens, so their detail stays legible. */
-  .project--voice .project__plate,
-  .project--agri .project__plate {
-    margin-inline: calc(-1 * var(--margin));
-    border-radius: 0;
-  }
-
-  .project--voice .project__plate {
-    aspect-ratio: 1050 / 450;
-  }
-
-  .project--agri .project__plate {
-    aspect-ratio: 880 / 400;
-  }
-}

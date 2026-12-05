@@ -17,8 +17,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@400;500;600&display=swap" />
-    <link rel="preload" as="image" href="/renders/hero-wide.webp" media="(min-width: 768px) and (min-aspect-ratio: 23/20)" fetchpriority="high" />
-    <link rel="preload" as="image" href="/renders/hero-square.webp" media="(max-width: 767.98px), (max-aspect-ratio: 23/20)" />
+    <script>
+      // Where the live 3D thread is expected (STACKED and MOTION in src/lib/motion.ts), the 2D spine stays hidden from
+      // the first paint; src/stage/Stage.tsx takes the class off again if the thread cannot run.
+      if (!matchMedia('(max-width: 767.98px), (max-aspect-ratio: 23/20), (prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('thread-3d');
+    </script>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",

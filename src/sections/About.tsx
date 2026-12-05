@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { about, person } from '../content';
-import { MOTION, SplitText, gsap, revealLines, revealUp, sheetRise, useGSAP } from '../lib/motion';
+import { MOTION, SplitText, gsap, revealLines, revealUp, useGSAP } from '../lib/motion';
+import { Swing } from '../components/Thread';
 import './about.css';
 
 export function About() {
@@ -10,14 +11,7 @@ export function About() {
     () => {
       gsap.matchMedia().add(MOTION, () => {
         const q = gsap.utils.selector(ref);
-        sheetRise(ref.current!);
         revealLines(q('.about__statement')[0]);
-        gsap.from(q('.spectrum-rule'), {
-          scaleX: 0,
-          duration: 1.6,
-          ease: 'expo.inOut',
-          scrollTrigger: { trigger: q('.spectrum-rule')[0], start: 'top 90%', once: true },
-        });
 
         // The lead is read at scroll speed: each word comes up to full ink as the reader reaches it.
         const lead = q('.about__lead')[0];
@@ -33,7 +27,7 @@ export function About() {
         });
 
         revealUp(q('.about__body > *'), q('.about__body')[0]);
-        revealUp(q('.principle'), q('.about__principles')[0], { stagger: 0.09 });
+        q('.principle').forEach((p: Element) => revealUp(p.querySelectorAll('.principle__n, .principle__title, .principle__text'), p, { start: 'top 80%' }));
         revealUp(q('.about__interests > div'), q('.about__interests')[0], { stagger: 0.12 });
       });
     },
@@ -41,26 +35,22 @@ export function About() {
   );
 
   return (
-    <section id="about" className="section section--sheet about" data-theme="light" aria-labelledby="about-title" ref={ref}>
-      <div className="sheet-bg" data-paper aria-hidden="true" />
-      <div className="wrap">
-        <div className="about__top">
-          {/* Awakening: the sculpture opens in the space right of the statement. */}
-          <div className="core-slot about__core" data-core="1" data-core-after=".section-head" data-core-beside=".about__statement" aria-hidden="true" />
-          <header className="section-head">
-            <span className="label">
-              <span className="label__n">01</span> About
-            </span>
-            <span className="label">
-              {person.location} · {person.coords}
-            </span>
-          </header>
+    <section id="about" className="section spined about" data-theme="dark" aria-labelledby="about-title" ref={ref}>
+      <div className="wrap spine">
+        <header className="chapter">
+          <span className="node" data-thread="pass" aria-hidden="true" />
+          <span className="chapter__n" aria-hidden="true">
+            01
+          </span>
+          <span className="label">About</span>
+          <span className="label chapter__aside">
+            {person.location} · {person.coords}
+          </span>
+        </header>
 
-          <h2 id="about-title" className="display about__statement">
-            {about.statement} <em className="serif accent-word">{about.accent}</em>
-          </h2>
-        </div>
-        <div className="spectrum-rule" aria-hidden="true" />
+        <h2 id="about-title" className="display about__statement">
+          {about.statement} <em className="serif accent-word">{about.accent}</em>
+        </h2>
 
         <div className="grid about__intro">
           <div className="about__lead-col">
@@ -76,11 +66,13 @@ export function About() {
           </div>
         </div>
 
+        {/* Each principle is a stitch: the thread loops once round its number. */}
         <div className="about__principles">
           <h3 className="label">How I work</h3>
-          <ol className="grid">
+          <ol>
             {about.principles.map((p, i) => (
-              <li className="principle" key={p.title}>
+              <li className="grid principle" key={p.title}>
+                <span className="node node--loop" data-thread="loop" data-phase={0.5 + i * 0.85} aria-hidden="true" />
                 <span className="principle__n" aria-hidden="true">
                   {String(i + 1).padStart(2, '0')}
                 </span>
@@ -112,6 +104,7 @@ export function About() {
           </div>
         </div>
       </div>
+      <Swing left="46%" z={170} />
     </section>
   );
 }

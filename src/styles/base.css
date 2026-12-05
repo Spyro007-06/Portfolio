@@ -30,9 +30,10 @@
   --margin: clamp(20px, 5vw, 80px);
   --gutter: clamp(16px, 2vw, 32px);
   --max: 1600px;
-  --section-y: clamp(96px, 15vh, 200px);
-  --sheet-radius: clamp(20px, 2.4vw, 36px);
+  --section-y: clamp(120px, 21vh, 250px);
   --nav-h: 72px;
+  /* The spine's lane: a column left of every chapter's content, where the thread runs and its forms are tied. */
+  --lane: clamp(56px, 7.2vw, 124px);
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
@@ -55,18 +56,6 @@
   color-scheme: dark;
 }
 
-[data-theme='light'] {
-  --bg: var(--ivory);
-  --fg: var(--ink);
-  --fg-2: #34322e;
-  --mute: #5f5a51;
-  --rule: rgb(16 17 20 / 0.14);
-  --rule-strong: rgb(16 17 20 / 0.36);
-  --accent: var(--coral-ink);
-  --accent-2: var(--peri-ink);
-  --focus: var(--coral-ink);
-  color-scheme: light;
-}
 
 /* ---------- reset ---------- */
 
@@ -193,40 +182,17 @@ button {
   column-gap: var(--gutter);
 }
 
+/* Every chapter is open to the one dark environment and the thread behind it: no section paints a background. */
 .section {
   position: relative;
-  background: var(--bg);
   color: var(--fg);
   padding-block: var(--section-y);
 }
 
-/* Sections that let the 3D studio show through. */
-.section--stage {
-  background: transparent;
-}
-
-/* Light environments arrive as a sheet of paper laid over the dark ones. The paper (and the Journey backdrop) sit in
-   the page's lowest layer, under the live 3D canvas, which is itself under every word: so the sculpture can hang over
-   paper and the set behind the dark sections is cut out of it (see src/stage/studio.ts). No isolation here, which
-   would lift the paper back over the canvas. */
-.section--sheet {
-  background: transparent;
-}
-
-.backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--bg);
-}
-
-.sheet-bg {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--bg);
-  border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
-  transform-origin: 50% 0;
+/* The page's two-column frame inside every chapter: the spine's lane, then the content. */
+.spine {
+  position: relative;
+  padding-left: var(--lane);
 }
 
 /* ---------- type ---------- */
@@ -290,16 +256,34 @@ button {
   margin-bottom: -0.08em;
 }
 
-/* ---------- section head ---------- */
+/* ---------- chapter head ---------- */
 
-.section-head {
+/* Each chapter opens on the spine: its node in the lane, the number and name beside it, a hairline to the margin. */
+.chapter {
+  position: relative;
   display: flex;
-  justify-content: space-between;
   align-items: baseline;
-  gap: var(--gutter);
+  gap: 18px;
   padding-bottom: 18px;
   border-bottom: 1px solid var(--rule);
-  margin-bottom: clamp(40px, 6vw, 88px);
+  margin-bottom: clamp(48px, 7vw, 104px);
+}
+
+.chapter__n {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: var(--step-3);
+  line-height: 0.8;
+  color: var(--accent);
+}
+
+.chapter__aside {
+  margin-left: auto;
+  text-align: right;
+}
+
+.chapter > .node {
+  top: calc(50% - 9px);
 }
 
 /* ---------- buttons and links ---------- */
@@ -746,89 +730,191 @@ button {
   transform: scale(0);
 }
 
-/* ---------- the fixed 3D stage ---------- */
+/* ---------- the thread ---------- */
 
+/* The live thread's canvas: fixed behind the page, under every word (sections are positioned, so they paint above
+   it). It shows only once the thread is drawing. */
 .stage {
   position: fixed;
   inset: 0;
-  z-index: -1;
-  background: var(--ink);
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s var(--ease-out);
+}
+
+.thread-live .stage {
+  opacity: 1;
+}
+
+main,
+.footer {
+  position: relative;
+  z-index: 1;
+}
+
+/* A point, loop, bead or form the thread passes through: an empty box the stage measures (src/stage/Stage.tsx). In the
+   lane it is centred on the spine; it takes no part in reading or pointer events. */
+.node {
+  position: absolute;
+  left: calc(var(--lane) / -2);
+  width: 0;
+  height: 0;
   pointer-events: none;
 }
 
-/* Live, the canvas rises over the paper and stays under the text: sections after it in the page are positioned, so
-   their content paints above it; their own backgrounds are transparent or live under it as paper. */
-.stage.is-live {
-  z-index: 0;
+.node--loop {
+  width: var(--loop, 64px);
+  height: var(--loop, 64px);
+  margin: calc(var(--loop, 64px) / -2) 0 0 calc(var(--loop, 64px) / -2);
+}
+
+/* The 2D spine, for every screen without the live thread: a hairline down the lane of each chapter that fills to the
+   reading line (--fill, src/lib/motion.ts), and a mark at each node that lights as the reader reaches it. */
+.spined {
+  --fill: 1;
+}
+
+.spined::before,
+.spined::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(max(var(--margin), (100% - var(--max)) / 2) + var(--lane) / 2);
+  width: 1px;
+  pointer-events: none;
+}
+
+.spined::before {
+  background: var(--rule);
+}
+
+.spined::after {
+  background: linear-gradient(var(--peri), var(--coral));
+  transform: scaleY(var(--fill));
+  transform-origin: 50% 0;
+}
+
+.node::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--rule-strong);
+  translate: -50% -50%;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out);
+}
+
+.node--loop::before {
+  width: 100%;
+  height: 100%;
   background: transparent;
 }
 
-/* The Living Core's places: empty boxes the stage measures, one per section, marking the negative space the sculpture
-   may occupy. They take no part in reading order or pointer events. */
-.core-slot {
-  pointer-events: none;
+.node.is-lit::before {
+  background: var(--coral);
+  box-shadow: inset 0 0 0 1.5px var(--coral);
 }
 
-/* Where a slot leaves a band of the layout empty, a still of the sculpture holds it until the live one takes over, and
-   for good when it never does (reduced motion, Save-Data, no WebGL). */
-.core-slot__still {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+.node--loop.is-lit::before {
+  background: transparent;
 }
 
-.stage.is-live ~ main .core-slot__still {
+/* A chapter's end (in the lane, at the foot of its content) and the swing out across the gap to the next chapter.
+   Both sit in the section itself, so they are placed against its box: the lane by the same sum the rail uses. */
+.node--end,
+.node--swoop {
+  bottom: var(--section-y);
+}
+
+.node--end {
+  left: calc(max(var(--margin), (100% - var(--max)) / 2) + var(--lane) / 2);
+}
+
+.node--swoop {
+  bottom: calc(var(--section-y) * 0.2);
+}
+
+/* The swing only shapes the live thread. */
+.node--swoop::before {
   display: none;
 }
 
-.stage canvas,
-.stage__poster {
-  position: absolute;
-  inset: 0;
+/* The 2D drawings of the coil and the knot (src/components/ThreadArt.tsx). */
+.thread-art {
   width: 100%;
   height: 100%;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
 }
 
-.stage__poster {
-  object-fit: cover;
-  transition: opacity 0.8s var(--ease-out);
+.thread-art__back {
+  stroke: rgb(241 238 231 / 0.26);
+  stroke-width: 1.4;
 }
 
-.stage__poster--contact,
-.stage.is-contact .stage__poster--hero {
-  opacity: 0;
+.thread-art__front {
+  stroke-width: 2.2;
 }
 
-.stage.is-contact .stage__poster--contact {
-  opacity: 1;
+/* Where the live thread draws, its 2D stand-ins stay hidden. */
+.thread-3d .spined::before,
+.thread-3d .spined::after,
+.thread-3d .node::before,
+.thread-3d .thread-art {
+  display: none;
 }
 
-.stage canvas {
-  opacity: 0;
-  transition: opacity 1.2s var(--ease-out);
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .thread-art path {
+      stroke-dasharray: 1;
+      animation: draw-thread linear both;
+      animation-timeline: view();
+      animation-range: entry 10% cover 50%;
+    }
+  }
 }
 
-.stage.is-live canvas {
-  opacity: 1;
+@keyframes draw-thread {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
-.stage.is-live .stage__poster {
-  opacity: 0;
-  transition-delay: 0.4s;
+/* Reduced motion: the spine is simply complete. */
+@media (prefers-reduced-motion: reduce) {
+  .node::before {
+    background: var(--coral);
+    box-shadow: inset 0 0 0 1.5px var(--coral);
+  }
+
+  .node--loop::before {
+    background: transparent;
+  }
 }
 
-/* While the live studio runs, Selected Work is set against its gallery wall instead of flat ink. Without it (reduced
-   motion, no WebGL, stacked layouts, a lost context) the section keeps its own background. */
-.stage.is-live ~ main .work {
-  background: transparent;
-}
-
-/* Stacked layouts (phones, portrait tablets) render no WebGL: in-flow renders inside the hero and contact replace it. */
+/* Phones and portrait tablets: a narrow lane; the live thread never runs here. */
 @media (max-width: 767.98px), (max-aspect-ratio: 23/20) {
-  .stage,
-  .core-slot {
+  :root {
+    --lane: 30px;
+  }
+
+  .stage {
     display: none;
   }
 }

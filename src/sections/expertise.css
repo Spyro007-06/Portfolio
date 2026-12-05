@@ -1,30 +1,26 @@
-/* A band of open paper before the list: the sculpture's widest moment. Desktop and landscape only. */
-.expertise__core {
-  position: relative;
-  height: clamp(300px, 56vh, 620px);
-  margin-bottom: clamp(24px, 4vh, 48px);
-}
-
 .expertise__grid {
+  position: relative;
   row-gap: 64px;
 }
 
-.expertise__follow {
-  display: none;
-}
-
 @media (min-width: 1024px) {
-  .expertise__follow {
-    display: block;
-    grid-column: 1 / span 4;
-    grid-row: 1;
-    align-self: stretch;
-  }
-
   .expertise__intro,
   .expertise__groups {
     grid-row: 1;
   }
+}
+
+/* The braid's box: the lane's width, the full height of the skill groups. */
+.node--braid {
+  top: 0;
+  bottom: 0;
+  height: auto;
+  width: calc(var(--lane) * 0.7);
+  margin-left: calc(var(--lane) * -0.35);
+}
+
+.node--braid::before {
+  display: none;
 }
 
 .expertise__intro {
@@ -84,9 +80,9 @@
 .expertise:has(.skill[data-used~='music']:hover) .legend__item[data-id='music'],
 .expertise:has(.skill[data-used~='placement']:hover) .legend__item[data-id='placement'],
 .expertise:has(.skill[data-used~='agri']:hover) .legend__item[data-id='agri'] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--ivory);
+  background: var(--ivory);
+  border-color: var(--ivory);
+  color: var(--ink);
 }
 
 .expertise__groups {
@@ -119,13 +115,13 @@
   transition: opacity var(--dur-2) var(--ease-out);
 }
 
-/* The highlight is a band of recessed paper that wipes in from the left. */
+/* The highlight is a band of graphite that wipes in from the left. */
 .skill::before {
   content: '';
   position: absolute;
   inset: 0 -14px;
   z-index: -1;
-  background: var(--ivory-2);
+  background: var(--graphite);
   transform: scaleX(var(--hl, 0));
   transform-origin: 0 50%;
   transition: transform var(--dur-2) var(--ease-out);

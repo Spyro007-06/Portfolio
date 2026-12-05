@@ -3,7 +3,12 @@ import { work, type Project, type ProjectId } from '../content';
 import { Icon } from '../components/Icon';
 import { FINE_POINTER, MOTION, gsap, revealLines, revealUp, useGSAP } from '../lib/motion';
 import { Plate } from './plates';
+import { Swing } from '../components/Thread';
 import './work.css';
+
+/** Plate proportions follow each illustration: panoramas run the full width with the text below; the rest sit beside
+ *  their text, alternating sides down the list. */
+const WIDE: ProjectId[] = ['voice', 'agri'];
 
 function ProjectEntry({ p, i }: { p: Project; i: number }) {
   const primary = p.links?.[0];
@@ -15,27 +20,17 @@ function ProjectEntry({ p, i }: { p: Project; i: number }) {
       </div>
     </div>
   );
+  const layout = WIDE.includes(p.id) ? 'wide' : i % 2 ? 'right' : 'left';
   return (
-    <li className={`project project--${p.id}`} id={`work-${p.id}`}>
-      <article className="grid project__grid" aria-labelledby={`work-${p.id}-title`}>
-        {/* Precision, placed differently in each project's composition (see work.css). */}
-        <div className="core-slot project__core" data-core="2" data-core-variant={i + 1} aria-hidden="true" />
-        <div className="project__plate">
-          {primary ? (
-            // Mouse shortcut to the same destination as the labelled link below; kept out of the tab order.
-            <a href={primary.href} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden="true" data-cursor={primary.href.includes('github.com') ? 'View source' : 'Open app'}>
-              {plate}
-            </a>
-          ) : (
-            plate
-          )}
-        </div>
-
-        <div className="project__text">
-          <div className="project__head">
-            <span className="project__index" aria-hidden="true">
-              {String(i + 1).padStart(2, '0')}
-            </span>
+    <li className={`project project--${p.id} project--${layout}`} id={`work-${p.id}`}>
+      <article aria-labelledby={`work-${p.id}-title`}>
+        <header className="project__head">
+          {/* A station on the spine: the thread loops once round the project's number. */}
+          <span className="node node--loop" data-thread="loop" data-phase={0.9 + i * 1.1} aria-hidden="true" />
+          <span className="project__index" aria-hidden="true">
+            {String(i + 1).padStart(2, '0')}
+          </span>
+          <div className="project__name">
             <p className="project__meta">
               <span className="label">{p.category}</span>
               {p.year && <span className="label">{p.year}</span>}
@@ -43,72 +38,87 @@ function ProjectEntry({ p, i }: { p: Project; i: number }) {
             <h3 id={`work-${p.id}-title`} className="display project__title">
               {p.title}
             </h3>
-            <p className="serif project__kicker">{p.kicker}</p>
+          </div>
+          <p className="serif project__kicker">{p.kicker}</p>
+        </header>
+
+        <div className="grid project__body">
+          <div className="project__plate">
+            {primary ? (
+              // Mouse shortcut to the same destination as the labelled link below; kept out of the tab order.
+              <a href={primary.href} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden="true" data-cursor={primary.href.includes('github.com') ? 'View source' : 'Open app'}>
+                {plate}
+              </a>
+            ) : (
+              plate
+            )}
           </div>
 
-          <div className="project__desc">
-            <p className="body">{p.summary}</p>
-            {p.body && <p className="body">{p.body}</p>}
-          </div>
+          <div className="project__text">
+            <div className="project__desc">
+              <p className="body">{p.summary}</p>
+              {p.body && <p className="body">{p.body}</p>}
+            </div>
 
-          <div className="project__aside">
-            <dl className="project__facts">
-              {p.flow && (
-                <div>
-                  <dt className="label">{p.flow.label}</dt>
-                  <dd>
-                    <ol className="flow">
-                      {p.flow.steps.map((s) => (
-                        <li key={s}>{s}</li>
-                      ))}
-                    </ol>
-                  </dd>
+            <div className="project__aside">
+              <dl className="project__facts">
+                {p.flow && (
+                  <div>
+                    <dt className="label">{p.flow.label}</dt>
+                    <dd>
+                      <ol className="flow">
+                        {p.flow.steps.map((s) => (
+                          <li key={s}>{s}</li>
+                        ))}
+                      </ol>
+                    </dd>
+                  </div>
+                )}
+                {p.list && (
+                  <div>
+                    <dt className="label">{p.list.label}</dt>
+                    <dd>
+                      <ul className="tags">
+                        {p.list.items.map((s) => (
+                          <li className="chip" key={s}>
+                            {s}
+                          </li>
+                        ))}
+                      </ul>
+                    </dd>
+                  </div>
+                )}
+                {p.stack && (
+                  <div>
+                    <dt className="label">{p.stack.label}</dt>
+                    <dd className="project__stack">{p.stack.items.join(' · ')}</dd>
+                  </div>
+                )}
+              </dl>
+              {p.links && (
+                <div className="project__links">
+                  {p.links.map((l, n) => (
+                    <a
+                      key={l.href}
+                      className={n === 0 ? 'btn btn--ghost project__cta' : 'ulink project__more'}
+                      href={l.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-magnetic={n === 0 || undefined}
+                    >
+                      {l.label} {n === 0 ? <Icon name="external" /> : <span aria-hidden="true">↗</span>}
+                      <span className="visually-hidden"> (opens in a new tab)</span>
+                    </a>
+                  ))}
                 </div>
               )}
-              {p.list && (
-                <div>
-                  <dt className="label">{p.list.label}</dt>
-                  <dd>
-                    <ul className="tags">
-                      {p.list.items.map((s) => (
-                        <li className="chip" key={s}>
-                          {s}
-                        </li>
-                      ))}
-                    </ul>
-                  </dd>
-                </div>
+              {p.note && (
+                <p className="project__note">
+                  {!p.links && <Icon name="lock" />}
+                  {p.note}
+                </p>
               )}
-              {p.stack && (
-                <div>
-                  <dt className="label">{p.stack.label}</dt>
-                  <dd className="project__stack">{p.stack.items.join(' · ')}</dd>
-                </div>
-              )}
-            </dl>
-            {p.links && (
-              <div className="project__links">
-                {p.links.map((l, n) => (
-                  <a
-                    key={l.href}
-                    className={n === 0 ? 'btn btn--ghost project__cta' : 'ulink project__more'}
-                    href={l.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-magnetic={n === 0 || undefined}
-                  >
-                    {l.label} {n === 0 ? <Icon name="external" /> : <span aria-hidden="true">↗</span>}
-                    <span className="visually-hidden"> (opens in a new tab)</span>
-                  </a>
-                ))}
-              </div>
-            )}
-            {p.note && (
-              <p className="project__note">
-                {!p.links && <Icon name="lock" />}
-                {p.note}
-              </p>
-            )}
+            </div>
           </div>
         </div>
 
@@ -257,10 +267,8 @@ export function Work() {
           if (rail) gsap.fromTo(rail, { '--rail': 0 }, { '--rail': 1, duration: 1.6, ease: 'expo.inOut', scrollTrigger: { trigger: rail, start: 'top 88%', once: true } });
 
           revealLines(project.querySelector('.project__title')!);
-          // The head triggers it: where the text is laid out with `display: contents` (Voice, Musify) its box is empty.
-          revealUp(project.querySelectorAll('.project__index, .project__meta, .project__kicker, .project__desc > *, .project__aside > *'), project.querySelector('.project__head') ?? project, {
-            start: 'top 80%',
-          });
+          revealUp(project.querySelectorAll('.project__index, .project__meta, .project__kicker'), project.querySelector('.project__head')!, { start: 'top 80%' });
+          revealUp(project.querySelectorAll('.project__desc > *, .project__aside > *'), project.querySelector('.project__text')!, { start: 'top 82%' });
         });
       });
 
@@ -298,20 +306,18 @@ export function Work() {
   );
 
   return (
-    <section id="work" className="section work" data-theme="dark" aria-labelledby="work-title" ref={ref}>
-      <div className="wrap">
-        <header className="section-head">
-          <span className="label">
-            <span className="label__n">02</span> Work
+    <section id="work" className="section spined work" data-theme="dark" aria-labelledby="work-title" ref={ref}>
+      <div className="wrap spine">
+        <header className="chapter">
+          <span className="node" data-thread="pass" aria-hidden="true" />
+          <span className="chapter__n" aria-hidden="true">
+            02
           </span>
-          <span className="label">{String(work.items.length).padStart(2, '0')} projects</span>
+          <span className="label">Work</span>
+          <span className="label chapter__aside">{String(work.items.length).padStart(2, '0')} projects</span>
         </header>
 
         <div className="grid work__intro-grid">
-          {/* Precision: the sculpture squares up above the title before the projects begin. */}
-          <div className="core-slot work__core" data-core="2" aria-hidden="true">
-            <img className="core-slot__still" src="/renders/core-precision.webp" width={720} height={720} alt="" loading="lazy" decoding="async" />
-          </div>
           <h2 id="work-title" className="display work__title">
             Selected <em className="serif accent-word">work</em>
           </h2>
@@ -330,6 +336,7 @@ export function Work() {
           ))}
         </ol>
       </div>
+      <Swing left="58%" z={190} />
     </section>
   );
 }

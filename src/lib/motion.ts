@@ -24,7 +24,8 @@ export function startSmoothScroll() {
   lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 0.95 });
   lenis.on('scroll', ScrollTrigger.update);
   const tick = (time: number) => lenis?.raf(time * 1000);
-  gsap.ticker.add(tick);
+  // First in the ticker: the page has moved before anything (the live thread) draws for this frame.
+  gsap.ticker.add(tick, false, true);
   gsap.ticker.lagSmoothing(0);
   if (import.meta.env.DEV) Object.assign(window, { __lenis: lenis, __st: ScrollTrigger });
   return () => {
@@ -112,15 +113,35 @@ export function revealOnFocus() {
   return () => document.removeEventListener('focusin', onFocus);
 }
 
-/** A light section rises as a sheet over the dark one before it: its paper widens to full bleed as it arrives. */
-export function sheetRise(section: Element) {
-  const bg = section.querySelector('.sheet-bg');
-  if (!bg) return;
-  gsap.fromTo(
-    bg,
-    { scaleX: 0.93 },
-    { scaleX: 1, ease: 'none', scrollTrigger: { trigger: section, start: 'top bottom', end: 'top 15%', scrub: true } },
-  );
+/** The reading line, as a percentage of the viewport's height from the top. The live thread is drawn down to it
+ *  (READ in src/stage/thread.ts); the 2D spine fills to it and its nodes light as it passes them. */
+export const READ_LINE = '60%';
+
+/**
+ * The 2D spine, everywhere the live thread is not drawn (and the node labels everywhere): each spined section's rail
+ * fills down to the reading line, and every thread node lights once the reading line has passed it, going out again
+ * if the reader goes back above it. With reduced motion the rail is simply full and every node lit (CSS).
+ */
+export function drawSpine() {
+  const mm = gsap.matchMedia();
+  mm.add(MOTION, () => {
+    document.querySelectorAll('.spined').forEach((section) =>
+      gsap.fromTo(
+        section,
+        { '--fill': 0 },
+        { '--fill': 1, ease: 'none', scrollTrigger: { trigger: section, start: `top ${READ_LINE}`, end: `bottom ${READ_LINE}`, scrub: true } },
+      ),
+    );
+    document.querySelectorAll<HTMLElement>('[data-thread]').forEach((node) =>
+      ScrollTrigger.create({
+        trigger: node,
+        start: `center ${READ_LINE}`,
+        onEnter: () => node.classList.add('is-lit'),
+        onLeaveBack: () => node.classList.remove('is-lit'),
+      }),
+    );
+  });
+  return () => mm.revert();
 }
 
 export { gsap, ScrollTrigger, SplitText, useGSAP };

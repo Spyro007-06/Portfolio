@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { expertise, projectTitle, work, type Skill } from '../content';
-import { MOTION, gsap, revealLines, revealUp, sheetRise, useGSAP } from '../lib/motion';
+import { MOTION, gsap, revealLines, revealUp, useGSAP } from '../lib/motion';
+import { Swing } from '../components/Thread';
 import './expertise.css';
 
 const skillCount = expertise.groups.reduce((n, g) => n + g.skills.length, 0);
@@ -12,7 +13,6 @@ export function Expertise() {
     () => {
       gsap.matchMedia().add(MOTION, () => {
         const q = gsap.utils.selector(ref);
-        sheetRise(ref.current!);
         revealLines(q('.expertise__title')[0]);
         revealUp(q('.expertise__intro > :not(h2)'), q('.expertise__intro')[0], { delay: 0.2 });
         q('.skill-group').forEach((group: Element) => {
@@ -24,26 +24,22 @@ export function Expertise() {
   );
 
   return (
-    <section id="expertise" className="section section--sheet expertise" data-theme="light" aria-labelledby="expertise-title" ref={ref}>
-      <div className="sheet-bg" data-paper aria-hidden="true" />
-      <div className="wrap">
-        <header className="section-head">
-          <span className="label">
-            <span className="label__n">03</span> Expertise
+    <section id="expertise" className="section spined expertise" data-theme="dark" aria-labelledby="expertise-title" ref={ref}>
+      <div className="wrap spine">
+        <header className="chapter">
+          <span className="node" data-thread="pass" aria-hidden="true" />
+          <span className="chapter__n" aria-hidden="true">
+            03
           </span>
-          <span className="label">
+          <span className="label">Expertise</span>
+          <span className="label chapter__aside">
             {expertise.groups.length} groups · {skillCount} skills
           </span>
         </header>
 
-        {/* Complexity: a band of open paper where the sculpture comes fully apart before the list begins. */}
-        <div className="core-slot expertise__core" data-core="3" data-core-fit="0.66" aria-hidden="true">
-          <img className="core-slot__still" src="/renders/core-complexity.webp" width={720} height={720} alt="" loading="lazy" decoding="async" />
-        </div>
-
         <div className="grid expertise__grid">
-          {/* Still Complexity, turned another way: it keeps to the column under the sticky intro while the list is read. */}
-          <div className="core-slot expertise__follow" data-core="3" data-core-variant="2" data-core-after=".expertise__intro" aria-hidden="true" />
+          {/* Down the lane beside the skills, the thread parts into three strands and braids: frontend, AI, systems. */}
+          <span className="node node--braid" data-thread="braid" aria-hidden="true" />
           <div className="expertise__intro">
             <h2 id="expertise-title" className="display expertise__title">
               {expertise.heading} <em className="serif accent-word">{expertise.accent}</em>
@@ -102,8 +98,8 @@ export function Expertise() {
             ))}
           </div>
         </div>
-
       </div>
+      <Swing left="40%" z={160} />
     </section>
   );
 }
