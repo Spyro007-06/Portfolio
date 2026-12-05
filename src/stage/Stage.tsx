@@ -49,11 +49,16 @@ function measureSlot(el: HTMLElement, vh: number): Slot | null {
   const after = d.coreAfter ? el.parentElement?.querySelector<HTMLElement>(d.coreAfter) : null;
   if (after) {
     const gap = 32;
-    top = after.getBoundingClientRect().bottom + window.scrollY + gap;
     const style = getComputedStyle(after);
-    if (style.position === 'sticky') above = (parseFloat(style.top) || 0) + after.offsetHeight + gap;
+    if (style.position === 'sticky') {
+      // Where it is stuck depends on the scroll; unstuck it starts level with the slot, at the top of their grid row.
+      top += after.offsetHeight + gap;
+      above = (parseFloat(style.top) || 0) + after.offsetHeight + gap;
+    } else top = after.getBoundingClientRect().bottom + window.scrollY + gap;
   }
   const size = Number(d.coreFit ?? 0.86) * Math.min(width, bottom - top, vh - above);
+  // Too little room (a short screen under a tall sticky column): no slot, and the sculpture stays receded here.
+  if (size < 140) return null;
   return {
     top,
     bottom,
@@ -187,7 +192,7 @@ export function Stage() {
         const created = await createStudio(canvas, input, tier, period);
         if (cancelled) return created.dispose();
         studio = created;
-        if (import.meta.env.DEV) Object.assign(window, { __studio: studio });
+        if (import.meta.env.DEV) Object.assign(window, { __studio: studio, __stage: input });
         stage.classList.add('is-live');
         performance.mark('studio:live'); // boot time, readable in DevTools' timings
         sync();

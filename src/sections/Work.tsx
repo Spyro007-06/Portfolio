@@ -18,7 +18,7 @@ function ProjectEntry({ p, i }: { p: Project; i: number }) {
   return (
     <li className={`project project--${p.id}`} id={`work-${p.id}`}>
       <article className="grid project__grid" aria-labelledby={`work-${p.id}-title`}>
-        {/* Precision, composed differently for each project that leaves room for it (see work.css). */}
+        {/* Precision, placed differently in each project's composition (see work.css). */}
         <div className="core-slot project__core" data-core="2" data-core-variant={i + 1} aria-hidden="true" />
         <div className="project__plate">
           {primary ? (
@@ -257,7 +257,8 @@ export function Work() {
           if (rail) gsap.fromTo(rail, { '--rail': 0 }, { '--rail': 1, duration: 1.6, ease: 'expo.inOut', scrollTrigger: { trigger: rail, start: 'top 88%', once: true } });
 
           revealLines(project.querySelector('.project__title')!);
-          revealUp(project.querySelectorAll('.project__index, .project__meta, .project__kicker, .project__desc > *, .project__aside > *'), project.querySelector('.project__text') ?? project, {
+          // The head triggers it: where the text is laid out with `display: contents` (Voice, Musify) its box is empty.
+          revealUp(project.querySelectorAll('.project__index, .project__meta, .project__kicker, .project__desc > *, .project__aside > *'), project.querySelector('.project__head') ?? project, {
             start: 'top 80%',
           });
         });

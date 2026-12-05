@@ -181,24 +181,27 @@ export type CoreState = {
   glow: number;
   inlay: number;
   env: number;
+  /** The field of motes around it: how many are lit and how far they range. */
+  motes: number;
 };
 
 export const CORE_KEYS = [
-  'yaw', 'pitch', 'roll', 'dial', 'tiltA', 'tiltB', 'prism', 'spread', 'layer', 'orbit', 'align', 'trail', 'glow', 'inlay', 'env',
+  'yaw', 'pitch', 'roll', 'dial', 'tiltA', 'tiltB', 'prism', 'spread', 'layer', 'orbit', 'align', 'trail', 'glow', 'inlay', 'env', 'motes',
 ] as const satisfies readonly (keyof CoreState)[];
 
 /** The six stages, in page order. Formation (hero): closed, compact, the light low. Awakening (About): the scale parts,
  *  the rings open to show the layers inside, the inlay lights. Precision (Selected Work): the rings square up into a true
  *  armillary and the blades align as index marks. Complexity (Expertise): fully articulated, the blades lifted onto
  *  their orbits and the trails lit. Evolution (Journey): converging again, with more light inside. Completion
- *  (Contact): the resolved silhouette, quiet. */
+ *  (Contact): the resolved silhouette, quiet. The motes follow the same arc: a few gathering, a cloud as it wakes, drawn
+ *  into rings for Precision, a full swarm for Complexity, settling again at the end. */
 export const STAGES: readonly CoreState[] = [
-  { yaw: -0.6, pitch: 0.32, roll: 0.12, dial: 0, tiltA: 0.35, tiltB: 0.7, prism: 0.5, spread: 0, layer: 0, orbit: 0, align: 0, trail: 0, glow: 0.55, inlay: 0.45, env: 1 },
-  { yaw: -0.25, pitch: 0.42, roll: -0.08, dial: 0.5, tiltA: 1.0, tiltB: 1.45, prism: 1.2, spread: 0.17, layer: 0.14, orbit: 0.12, align: 0, trail: 0.3, glow: 0.95, inlay: 1.1, env: 1 },
-  { yaw: 0.15, pitch: 0.18, roll: 0, dial: 1.05, tiltA: Math.PI / 2, tiltB: Math.PI / 2, prism: Math.PI / 2, spread: 0.02, layer: 0, orbit: 0, align: 1, trail: 0, glow: 0.7, inlay: 0.8, env: 1.05 },
-  { yaw: 0.55, pitch: 0.5, roll: -0.25, dial: 1.7, tiltA: 1.25, tiltB: 2.4, prism: 2.6, spread: 0.26, layer: 0.22, orbit: 1, align: 0, trail: 1, glow: 1.1, inlay: 1.2, env: 1 },
-  { yaw: 0.95, pitch: 0.3, roll: 0.1, dial: 2.3, tiltA: 0.7, tiltB: 1.1, prism: 3.2, spread: 0.07, layer: 0.06, orbit: 0.4, align: 0, trail: 0.55, glow: 1.6, inlay: 1.5, env: 0.9 },
-  { yaw: 0.85, pitch: 0.26, roll: 0.06, dial: 2.6, tiltA: 0.42, tiltB: 0.62, prism: 3.5, spread: 0, layer: 0, orbit: 0, align: 0.4, trail: 0, glow: 0.85, inlay: 0.75, env: 0.95 },
+  { yaw: -0.6, pitch: 0.32, roll: 0.12, dial: 0, tiltA: 0.35, tiltB: 0.7, prism: 0.5, spread: 0, layer: 0, orbit: 0, align: 0, trail: 0, glow: 0.55, inlay: 0.45, env: 1, motes: 0.3 },
+  { yaw: -0.25, pitch: 0.42, roll: -0.08, dial: 0.5, tiltA: 1.0, tiltB: 1.45, prism: 1.2, spread: 0.17, layer: 0.14, orbit: 0.12, align: 0, trail: 0.3, glow: 0.95, inlay: 1.1, env: 1, motes: 0.75 },
+  { yaw: 0.15, pitch: 0.18, roll: 0, dial: 1.05, tiltA: Math.PI / 2, tiltB: Math.PI / 2, prism: Math.PI / 2, spread: 0.02, layer: 0, orbit: 0, align: 1, trail: 0, glow: 0.7, inlay: 0.8, env: 1.05, motes: 0.45 },
+  { yaw: 0.55, pitch: 0.5, roll: -0.25, dial: 1.7, tiltA: 1.25, tiltB: 2.4, prism: 2.6, spread: 0.26, layer: 0.22, orbit: 1, align: 0, trail: 1, glow: 1.1, inlay: 1.2, env: 1, motes: 1 },
+  { yaw: 0.95, pitch: 0.3, roll: 0.1, dial: 2.3, tiltA: 0.7, tiltB: 1.1, prism: 3.2, spread: 0.07, layer: 0.06, orbit: 0.4, align: 0, trail: 0.55, glow: 1.6, inlay: 1.5, env: 0.9, motes: 0.85 },
+  { yaw: 0.85, pitch: 0.26, roll: 0.06, dial: 2.6, tiltA: 0.42, tiltB: 0.62, prism: 3.5, spread: 0, layer: 0, orbit: 0, align: 0.4, trail: 0, glow: 0.85, inlay: 0.75, env: 0.95, motes: 0.3 },
 ];
 export const STAGE = { formation: 0, awakening: 1, precision: 2, complexity: 3, evolution: 4, completion: 5 } as const;
 
@@ -229,13 +232,21 @@ export function coreAt(out: CoreState, stage: number, variant = 0) {
  *  sticky column, `ceiling` is the screen height of that column's foot, which it stays below (else -Infinity). */
 export type Slot = { top: number; bottom: number; x: number; rest: number; size: number; ceiling: number; stage: number; variant: number };
 
-/** Where the sculpture is: centre and diameter in viewport pixels, and the two slots (and the mix) its shape comes from. */
-export type Placement = { x: number; y: number; size: number; a: number; b: number; t: number; visible: boolean };
+/** Where the sculpture is: centre and diameter in viewport pixels, the two slots (and the mix) its shape comes from, and
+ *  its `presence`: 1 in negative space, 0 when it has receded behind the copy (see `GHOST`). */
+export type Placement = { x: number; y: number; size: number; a: number; b: number; t: number; presence: number; visible: boolean };
+
+/** The sculpture receded: how much of its strength it keeps behind the copy, and of its size. The studio fades it toward
+ *  what is behind it (paper, or the dark of the set) by the first; the second is applied here. */
+export const GHOST = { strength: 0.22, size: 0.72 } as const;
 
 const MIN_TRAVEL = 0.3; // viewport heights: two slots that nearly touch still hand over smoothly, never in one frame
 const NEAR = 0.4; // viewport heights of page between two slots below which the sculpture glides across the gap
-const CATCH_UP = 1.6; // how much faster than the page a sculpture handed over late climbs into its place
 const REACH = 0.75; // the sculpture's reach from its centre, in diameters: its orbits and trails pass its outer ring
+const OUT = 0.3; // fraction of its diameter outside its space at which it has fully receded
+const SETTLE = 0.4; // diameters of scroll it spends receding before it moves, and arrived before it comes forward
+const BEYOND = 0.2; // fraction of its diameter a slot may carry it past the top of the screen, or bring it in from below
+const TRANSIT = 0.8; // viewport heights of scroll that a crossing takes at the least
 
 /** The sculpture's diameter in a slot: its own, unless a sticky column above and the end of the slot close in on it,
  *  when it draws in to the room left (to nothing as they meet) rather than slide under either. */
@@ -243,12 +254,30 @@ function sizeIn(slot: Slot, scroll: number) {
   return Math.min(slot.size, Math.max(0, slot.bottom - Math.max(slot.top, scroll + slot.ceiling)));
 }
 
+/** The top of a slot's space on screen: its own top, or the foot of the sticky column above it. */
+const topOf = (slot: Slot, scroll: number) => Math.max(slot.top - scroll, slot.ceiling);
+
+/** How much of a disk (top to bottom, on screen) lies in a slot's space. */
+const within = (slot: Slot, scroll: number, top: number, bottom: number) =>
+  Math.max(0, Math.min(bottom, slot.bottom - scroll) - Math.max(top, topOf(slot, scroll)));
+
 /** The sculpture's centre height on screen while slot `k` holds it. */
 function heldY(slot: Slot, scroll: number) {
   const r = sizeIn(slot, scroll) / 2;
-  const lo = Math.max(slot.top - scroll, slot.ceiling) + r;
+  const lo = topOf(slot, scroll) + r;
   const hi = slot.bottom - scroll - r;
   return lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, slot.rest));
+}
+
+/** Progress across [from, to], widened to at least `min` about its middle so it never completes in one frame. Eased
+ *  gently (its peak speed is 1.5× its mean), so a long crossing never sweeps across the screen. */
+function across(scroll: number, from: number, to: number, min: number) {
+  if (to - from < min) {
+    const mid = (from + to) / 2;
+    from = mid - min / 2;
+    to = mid + min / 2;
+  }
+  return smoothstep(from, to, scroll);
 }
 
 function seen(out: Placement, vh: number) {
@@ -258,25 +287,54 @@ function seen(out: Placement, vh: number) {
 
 /**
  * Where the sculpture is on screen for a scroll position: a pure function of the scroll, so any speed or direction lands
- * on the same frame. Two slots that nearly touch (hero and About) share a glide: position, size and shape blend across
- * the scroll between them. Anything more between them (a case study, a screen of copy) and a glide would drag it across
- * the text; instead it rides off the top with its slot and is handed on only then. If the next slot is already on
- * screen by that point, the sculpture climbs into it from the bottom edge, a little faster than the page, so it never
- * shows below its own space for long.
+ * on the same frame, and it never leaves the screen. A slot holds it at its resting height while it passes, then carries
+ * it up with its lower edge like a sticky element. Two slots that nearly touch (hero and About) share a glide: position,
+ * size and shape blend across the scroll between them. Between two slots further apart there is copy (a case study, a
+ * screen of text), and the sculpture goes behind it: carried near the top of the screen, it recedes into the background
+ * (smaller, and faded by the studio), drifts across to where the next slot will rise, and comes forward into it as that
+ * slot comes up round it. It has receded before it moves and stays receded until it has arrived, so at full strength it
+ * is only ever in negative space.
  */
 export function placeCore(out: Placement, slots: readonly Slot[], scroll: number, vh: number): Placement {
   out.visible = false;
   if (!slots.length) return out;
-  let handed = -Infinity; // scroll at which the current slot was handed the sculpture off screen
+  out.presence = 1;
   let k = 0;
   for (; k < slots.length - 1; k += 1) {
     const a = slots[k];
     const b = slots[k + 1];
     if (b.top - a.bottom >= NEAR * vh) {
-      const gone = a.bottom + (REACH - 0.5) * a.size; // its slot has carried the whole sculpture off the top
-      if (scroll < gone) break;
-      handed = gone;
-      continue;
+      // Carried until a little of it passes the top of the screen (or its top meets a sticky column's foot); taken up
+      // once the next slot holds nearly all of it above the bottom; never in less than TRANSIT between.
+      let leave = a.bottom - a.size - Math.max(-BEYOND * a.size, a.ceiling);
+      let arrive = b.top + (1 - BEYOND) * b.size - vh;
+      if (arrive - leave < TRANSIT * vh) {
+        const mid = (leave + arrive) / 2;
+        leave = mid - (TRANSIT * vh) / 2;
+        arrive = mid + (TRANSIT * vh) / 2;
+      }
+      if (scroll < leave) break;
+      if (scroll >= arrive) continue;
+      const y0 = heldY(a, leave);
+      const y1 = heldY(b, arrive);
+      const s0 = sizeIn(a, leave);
+      const s1 = sizeIn(b, arrive);
+      const m = across(scroll, leave + SETTLE * s0, arrive - SETTLE * s1, MIN_TRAVEL * vh);
+      const full = s0 + (s1 - s0) * m;
+      out.x = a.x + (b.x - a.x) * m;
+      out.y = y0 + (y1 - y0) * m;
+      // It recedes as it sets off and comes forward as it arrives, and in between never more than the space it is
+      // leaving or the one it is entering can hold: whichever holds more of it.
+      const outA = (out.y + full / 2 - (a.bottom - scroll)) / full;
+      const outB = (topOf(b, scroll) - (out.y - full / 2)) / full;
+      const setOff = clamp01((scroll - leave) / (SETTLE * s0));
+      const arrived = clamp01((arrive - scroll) / (SETTLE * s1));
+      out.presence = Math.min((1 - clamp01(Math.min(outA, outB) / OUT)) ** 2, Math.max((1 - setOff) ** 2, (1 - arrived) ** 2));
+      out.size = full * (GHOST.size + (1 - GHOST.size) * out.presence);
+      out.a = k;
+      out.b = k + 1;
+      out.t = easeInOut((scroll - leave) / (arrive - leave));
+      return seen(out, vh);
     }
     const leave = a.bottom - a.size / 2 - a.rest;
     const arrive = b.top + b.size / 2 - b.rest;
@@ -284,13 +342,16 @@ export function placeCore(out: Placement, slots: readonly Slot[], scroll: number
     const from = Math.min(leave, mid - (MIN_TRAVEL * vh) / 2);
     const to = Math.max(arrive, mid + (MIN_TRAVEL * vh) / 2);
     if (scroll < from) break;
-    handed = -Infinity;
     if (scroll >= to) continue;
     const t = easeInOut((scroll - from) / (to - from));
     const ya = heldY(a, scroll);
+    const full = sizeIn(a, scroll) + (sizeIn(b, scroll) - sizeIn(a, scroll)) * t;
     out.x = a.x + (b.x - a.x) * t;
     out.y = ya + (heldY(b, scroll) - ya) * t;
-    out.size = sizeIn(a, scroll) + (sizeIn(b, scroll) - sizeIn(a, scroll)) * t;
+    // The seam between them may still carry a line of copy (a section's labels): there, it passes behind.
+    const inside = within(a, scroll, out.y - full / 2, out.y + full / 2) + within(b, scroll, out.y - full / 2, out.y + full / 2);
+    out.presence = full > 0 ? (1 - clamp01((1 - inside / full) / OUT)) ** 2 : 1;
+    out.size = full * (GHOST.size + (1 - GHOST.size) * out.presence);
     out.a = k;
     out.b = k + 1;
     out.t = t;
@@ -299,7 +360,7 @@ export function placeCore(out: Placement, slots: readonly Slot[], scroll: number
   const slot = slots[k];
   out.x = slot.x;
   out.size = sizeIn(slot, scroll);
-  out.y = Math.max(heldY(slot, scroll), vh + out.size * REACH - (scroll - handed) * CATCH_UP);
+  out.y = heldY(slot, scroll);
   out.a = out.b = k;
   out.t = 0;
   return seen(out, vh);

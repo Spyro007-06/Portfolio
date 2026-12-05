@@ -10,7 +10,7 @@ import { HorizontalBlurShader } from 'three/examples/jsm/shaders/HorizontalBlurS
 import { VerticalBlurShader } from 'three/examples/jsm/shaders/VerticalBlurShader.js';
 import { TRAIL_LAYER, createCore, mottle } from './core';
 import {
-  CHAPTER, EXHIBIT_LIGHT, GALLERY, GALLERY_POSE, HERO_START, POSE_KEYS, STAGE, coreAt, exhibitLight, galleryY, mixCore, placeCore,
+  CHAPTER, EXHIBIT_LIGHT, GALLERY, GHOST, GALLERY_POSE, HERO_START, POSE_KEYS, STAGE, coreAt, exhibitLight, galleryY, mixCore, placeCore,
   resolvePose, wallSpan, type Chapter, type CoreState, type Exhibit, type Placement, type Pose, type Slot,
 } from './choreography';
 
@@ -254,6 +254,23 @@ function floorReflection(renderer: THREE.WebGLRenderer, scene: THREE.Scene, blur
 
 /* ---------- light effects ---------- */
 
+/** How much of this pixel is paper: up to three sheets, each a rectangle with rounded top corners, antialiased over one
+ *  device pixel (rectangles in device pixels, from the bottom). */
+const PAPER_COVER = /* glsl */ `
+    uniform vec4 uRect[${PAPERS}];
+    uniform vec2 uRadius[${PAPERS}];
+    float cover(vec2 p, vec4 r, vec2 radius) {
+      float d = max(max(r.x - p.x, p.x - r.z), max(r.y - p.y, p.y - r.w));
+      vec2 c = vec2(clamp(p.x, r.x + radius.x, r.z - radius.x), r.w - radius.y);
+      if (radius.x > 0.0 && p.y > c.y) d = max(d, (length((p - c) / radius) - 1.0) * min(radius.x, radius.y));
+      return clamp(0.5 - d, 0.0, 1.0);
+    }
+    float paper() {
+      float a = 0.0;
+      for (int i = 0; i < ${PAPERS}; i ++) a = max(a, cover(gl_FragCoord.xy, uRect[i], uRadius[i]));
+      return a;
+    }`;
+
 /** Cuts the set out of the paper on screen: multiplies colour and alpha by (1 − coverage) of up to three sheets, each
  *  a rectangle with rounded top corners, antialiased over one device pixel. The stencil keeps the sculpture. */
 const eraserShader = {
@@ -266,18 +283,32 @@ const eraserShader = {
       gl_Position = vec4(position.xy, 0.0, 1.0);
     }`,
   fragmentShader: /* glsl */ `
-    uniform vec4 uRect[${PAPERS}];
-    uniform vec2 uRadius[${PAPERS}];
-    float cover(vec2 p, vec4 r, vec2 radius) {
-      float d = max(max(r.x - p.x, p.x - r.z), max(r.y - p.y, p.y - r.w));
-      vec2 c = vec2(clamp(p.x, r.x + radius.x, r.z - radius.x), r.w - radius.y);
-      if (radius.x > 0.0 && p.y > c.y) d = max(d, (length((p - c) / radius) - 1.0) * min(radius.x, radius.y));
-      return clamp(0.5 - d, 0.0, 1.0);
-    }
+    ${PAPER_COVER}
     void main() {
-      float a = 0.0;
-      for (int i = 0; i < ${PAPERS}; i ++) a = max(a, cover(gl_FragCoord.xy, uRect[i], uRadius[i]));
-      gl_FragColor = vec4(0.0, 0.0, 0.0, a);
+      gl_FragColor = vec4(0.0, 0.0, 0.0, paper());
+    }`,
+};
+
+/** The sculpture receded behind the copy: drawn over its own pixels only (the stencil), it keeps `uKeep` of them and
+ *  makes up the rest with what is behind. Over paper that is the paper itself, so colour and alpha both scale down and
+ *  the page shows through; over the set it is the set's dark, the way fog takes a distant object. The keep factor is
+ *  also the blend constant: dst × keep + src. */
+const ghostShader = {
+  uniforms: {
+    uKeep: { value: 1 },
+    uSet: { value: 1 },
+    uDark: { value: new THREE.Vector3(16 / 255, 17 / 255, 20 / 255) }, // the set's fog, as displayed
+  },
+  vertexShader: eraserShader.vertexShader,
+  fragmentShader: /* glsl */ `
+    ${PAPER_COVER}
+    uniform float uKeep;
+    uniform float uSet;
+    uniform vec3 uDark;
+    void main() {
+      // With no set drawn, everything behind the canvas is paper.
+      float w = (1.0 - uKeep) * (1.0 - max(paper(), 1.0 - uSet));
+      gl_FragColor = vec4(uDark * w, w);
     }`,
 };
 
@@ -505,7 +536,7 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
   scene.add(key, key.target, rim, rim.target, wash, wash.target, spot, spot.target);
 
   await breathe();
-  const core = createCore({ textureSize, segments: high ? 160 : 96 });
+  const core = createCore({ textureSize, segments: high ? 160 : 96, motes: high ? 900 : 480 });
   scene.add(core.root, core.light);
   // The sculpture carries its own environment, turned with the camera every frame: what it reflects depends on how it
   // is turned, never on which set happens to be behind it, so nothing in it jumps when the set is cut.
@@ -555,6 +586,29 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
   eraser.frustumCulled = false;
   const eraseScene = new THREE.Scene();
   eraseScene.add(eraser);
+  // The recession: the same full-screen pass, over the sculpture's pixels instead of around them. Its rectangles are the
+  // eraser's own (the same uniform objects).
+  const ghostMaterial = new THREE.ShaderMaterial({
+    ...ghostShader,
+    uniforms: { ...THREE.UniformsUtils.clone(ghostShader.uniforms), uRect: eraserMaterial.uniforms.uRect, uRadius: eraserMaterial.uniforms.uRadius },
+    depthTest: false,
+    depthWrite: false,
+    transparent: true,
+    blending: THREE.CustomBlending,
+    blendEquation: THREE.AddEquation,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.ConstantAlphaFactor,
+    blendSrcAlpha: THREE.OneFactor,
+    blendDstAlpha: THREE.ConstantAlphaFactor,
+    stencilWrite: true,
+    stencilWriteMask: 0,
+    stencilRef: 1,
+    stencilFunc: THREE.EqualStencilFunc,
+  });
+  const ghost = new THREE.Mesh(eraser.geometry, ghostMaterial);
+  ghost.frustumCulled = false;
+  const ghostScene = new THREE.Scene();
+  ghostScene.add(ghost);
   const flatCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const rects = eraserMaterial.uniforms.uRect.value as THREE.Vector4[];
   const radii = eraserMaterial.uniforms.uRadius.value as THREE.Vector2[];
@@ -686,7 +740,11 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
   };
 
   /* ---------- the sculpture on screen ---------- */
-  const at: Placement = { x: 0, y: 0, size: 0, a: 0, b: 0, t: 0, visible: false };
+  const at: Placement = { x: 0, y: 0, size: 0, a: 0, b: 0, t: 0, presence: 1, visible: false };
+  // How it is seen this frame (see Look in core.ts), and the scroll's push on it: `kick` is a damped spring that follows
+  // the scroll's speed (−1 → 1) and settles back to nothing when the page stops; `spin` is how far it has swept the motes.
+  const seenAs = { fade: 1, px: 1, spin: 0 };
+  const kick = { x: 0, v: 0 };
   const state = {} as CoreState;
   const stateA = {} as CoreState;
   const stateB = {} as CoreState;
@@ -702,7 +760,7 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
 
   /** Hang the sculpture at a point of the screen (CSS pixels), `size` across, `depth` in front of the camera. In a room
    *  it is brought nearer when that depth would sink it into the floor: on screen nothing changes but its reflection. */
-  const hang = (x: number, y: number, size: number, depth: number, s: CoreState, time: number, rimLux: number, w: number, h: number) => {
+  const hang = (x: number, y: number, size: number, depth: number, s: CoreState, time: number, rimLux: number, w: number, h: number, fade = 1) => {
     ray.set((x / w) * 2 - 1, 1 - (y / h) * 2, 0.5).unproject(camera).sub(camera.position).normalize();
     camera.getWorldDirection(forward);
     const facing = ray.dot(forward);
@@ -716,7 +774,9 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
     // Turned relative to the camera, with a little lean toward a real mouse.
     euler.set(s.pitch + pointer.y * 0.05, s.yaw + pointer.x * 0.09, s.roll, 'YXZ');
     core.root.quaternion.copy(camera.quaternion).multiply(qLocal.setFromEuler(euler));
-    core.apply(s, time, scale);
+    seenAs.fade = fade;
+    seenAs.px = ((size / 2) * renderer.getPixelRatio()) / CORE_EXTENT;
+    core.apply(s, time, scale, seenAs);
 
     // Its environment turns with the camera: in three.js the lookup is rotated by the inverse of this Euler.
     qEnv.copy(camera.quaternion).invert().premultiply(envBase);
@@ -729,7 +789,7 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
     rim.position.copy(core.root.position).add(offset);
     rim.target.position.copy(core.root.position);
     rim.distance = offset.length() * 2.2;
-    rim.intensity = rimLux * offset.lengthSq();
+    rim.intensity = rimLux * offset.lengthSq() * fade;
   };
 
   const papersCovering = () => {
@@ -776,7 +836,7 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
     else room.group.visible = gallery.group.visible = shadows.plane.visible = false;
   };
 
-  const draw = (cut: boolean) => {
+  const draw = (cut: boolean, keep = 1) => {
     if (setOn && shown !== CHAPTER.gallery) {
       shadows.update();
       if (current.reflect > 0.01) reflection.update(camera, look);
@@ -785,7 +845,12 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
     renderer.render(scene, camera);
     renderer.autoClear = false;
     if (cut) renderer.render(eraseScene, flatCamera);
-    if (core.root.visible && state.trail > 0.002) {
+    if (core.root.visible && keep < 0.999) {
+      ghostMaterial.uniforms.uKeep.value = ghostMaterial.blendAlpha = keep;
+      ghostMaterial.uniforms.uSet.value = setOn ? 1 : 0;
+      renderer.render(ghostScene, flatCamera);
+    }
+    if (core.root.visible && (state.trail > 0.002 || state.motes > 0.002)) {
       camera.layers.set(TRAIL_LAYER);
       renderer.render(scene, camera);
       camera.layers.set(0);
@@ -817,16 +882,23 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
       state.tiltA += open * 1.1;
       state.tiltB -= open * 1.3;
       state.orbit = Math.min(1, state.orbit + open * 0.9);
+      // The scroll's push: it turns a little with the page's speed and swings back when the page stops.
+      state.yaw += kick.x * 0.55;
+      state.pitch -= kick.x * 0.14;
+      state.dial += kick.x * 0.9;
       // In the gallery the set's own rim is off; the sculpture keeps a cool one.
       const rimLux = Math.max(current.rim, 90) / 38;
-      hang(at.x, at.y, at.size * (1 - open * 0.08), current.depth, state, time, rimLux, width, height);
+      const fade = GHOST.strength + (1 - GHOST.strength) * at.presence;
+      // Afloat: a slow rise and fall of about a hundredth of its size.
+      const y = at.y + at.size * 0.011 * Math.sin(time * 0.00085);
+      hang(at.x, y, at.size * (1 - open * 0.08), current.depth, state, time, rimLux, width, height, fade);
     } else {
-      state.trail = 0;
+      state.trail = state.motes = 0;
       rim.intensity = core.light.intensity = 0; // both belong to the sculpture
     }
 
     showSet(!papersCovering());
-    draw(setOn && cutPaper());
+    draw(setOn && cutPaper(), at.visible ? seenAs.fade : 1);
   };
 
   // Compile every program up front with every set visible (in parallel where the driver allows), so neither the
@@ -853,7 +925,7 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
   renderer.shadowMap.needsUpdate = true;
   state.trail = 1;
   for (let i = 0; i < PAPERS; i += 1) rects[i].set(0, 0, 1, 1);
-  draw(true);
+  draw(true, 0.5);
   await breathe();
 
   let raf = 0;
@@ -864,6 +936,7 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
   let samples = 0;
   let sampleTime = 0;
   let calm = 0;
+  let lastScroll = window.scrollY;
 
   const render = (time: number) => {
     raf = requestAnimationFrame(render);
@@ -883,6 +956,16 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
     const kp = 1 - Math.exp(-dt / 450);
     pointer.x += (input.px - pointer.x) * kp;
     pointer.y += (input.py - pointer.y) * kp;
+    // The spring the scroll pushes: about 4,000 px/s saturates it; a little under critical damping, so it overshoots
+    // once, gently, when the page stops. Never part of where the sculpture rests, only of how it gets there.
+    const scrollY = window.scrollY;
+    const step = Math.min(dt, 50) / 1000;
+    const speed = dt > 0 && !snap ? (scrollY - lastScroll) / dt : 0; // px per ms
+    lastScroll = scrollY;
+    const w = 11.4; // rad/s: it swings back in about half a second; damping ratio 0.6
+    kick.v += (w * w * (Math.max(-1, Math.min(1, speed / 4)) - kick.x) - 2 * 0.6 * w * kick.v) * step;
+    kick.x += kick.v * step;
+    seenAs.spin += kick.x * step * 0.6;
 
     frame(time);
 
@@ -930,7 +1013,10 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
     setActive(next) {
       if (next === active) return;
       active = next;
-      if (active) snap = true;
+      if (active) {
+        snap = true;
+        kick.x = kick.v = 0;
+      }
       run();
     },
     capture(still, w, h) {
@@ -946,7 +1032,7 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
       camera.aspect = w / h;
       place(still.pose, still.chapter, 0, w, h);
       coreAt(state, still.stage);
-      state.trail = 0;
+      state.trail = state.motes = 0;
       core.root.visible = true;
       hang(still.x * w, still.y * h, still.size * h, still.pose.depth, state, 0, Math.max(still.pose.rim, 90) / 38, w, h);
       draw(false);
@@ -970,6 +1056,7 @@ export async function createStudio(canvas: HTMLCanvasElement, input: StageInput,
       gallery.dispose();
       eraser.geometry.dispose();
       eraserMaterial.dispose();
+      ghostMaterial.dispose();
       if (shaft) {
         shaft.geometry.dispose();
         shaft.material.dispose();

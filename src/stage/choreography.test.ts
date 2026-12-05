@@ -61,22 +61,40 @@ test('the gallery empties after the last plate', () => {
 
 const VH = 900;
 const slot = (top: number, bottom: number, size: number, x = 1000, ceiling = -Infinity): Slot =>
-  ({ top, bottom, x, rest: VH / 2, size, ceiling, stage: 0, variant: 0 });
+  ({ top, bottom, x, rest: ceiling > 0 ? ceiling + (VH - ceiling) / 2 : VH / 2, size, ceiling, stage: 0, variant: 0 });
 // A hero and About pair that nearly touch, then a slot behind a long case study, then one behind a short one.
 const SLOTS = [slot(72, 796, 480), slot(1035, 1494, 400, 1100), slot(4000, 4400, 340, 300), slot(4900, 5300, 340, 1000)];
 const place = (scroll: number) => placeCore({} as Placement, SLOTS, scroll, VH);
 
-test('the sculpture never crosses copy between two slots that do not touch', () => {
-  for (let k = 1; k < SLOTS.length - 1; k += 1) {
-    const [a, b] = [SLOTS[k], SLOTS[k + 1]];
-    for (let scroll = a.top - VH; scroll <= b.bottom; scroll += 3) {
-      const p = place(scroll);
-      if (!p.visible) continue;
-      const top = p.y - p.size / 2;
-      const bottom = p.y + p.size / 2;
-      // On screen, the copy between them spans from a's bottom edge to b's top edge.
-      assert.ok(bottom <= a.bottom - scroll + 0.5 || top >= b.top - scroll - 0.5, `scroll ${scroll}: ${top}..${bottom}`);
-    }
+/** The fraction of the sculpture's height on screen that lies outside every slot: over copy. */
+const overCopy = (p: Placement, scroll: number, slots = SLOTS) => {
+  const top = p.y - p.size / 2;
+  const bottom = p.y + p.size / 2;
+  let inside = 0;
+  for (const s of slots) inside += Math.max(0, Math.min(bottom, s.bottom - scroll) - Math.max(top, s.top - scroll, s.ceiling));
+  return 1 - inside / (bottom - top);
+};
+
+test('at full strength the sculpture is only ever in negative space; over copy it has receded', () => {
+  for (let scroll = 0; scroll <= 5400; scroll += 2) {
+    const p = place(scroll);
+    const over = overCopy(p, scroll);
+    if (p.presence > 0.999) assert.ok(over < 0.002, `full strength over copy at ${scroll}: ${over.toFixed(3)}`);
+    if (over > 0.3 + 1e-6) assert.ok(p.presence < 1e-9, `not receded over copy at ${scroll}: ${p.presence}`);
+    // Across copy it only moves once it has receded; two slots that nearly touch share a glide.
+    const glide = p.a !== p.b && SLOTS[p.b].top - SLOTS[p.a].bottom < 0.4 * VH;
+    if (p.presence > 1e-9 && !glide) assert.ok([SLOTS[p.a].x, SLOTS[p.b].x].some((x) => Math.abs(p.x - x) < 0.5), `moving at ${scroll}`);
+  }
+});
+
+test('it never leaves the screen, and comes forward to full strength in every slot', () => {
+  for (let scroll = 0; scroll <= 4900; scroll += 3) { // to where the last slot, at the foot of the page, is at the top
+    const p = place(scroll);
+    assert.ok(p.visible && p.y > 0 && p.y < VH, `off screen at ${scroll}`);
+  }
+  for (const s of SLOTS) {
+    const p = place(s.top + s.size / 2 - s.rest + 20);
+    assert.ok(p.presence === 1 && p.size === s.size, `not at full strength in the slot at ${s.top}`);
   }
 });
 
@@ -86,19 +104,18 @@ test('placement is continuous: no jumps on screen, at any scroll', () => {
     const p = place(scroll);
     if (p.visible && last.visible) {
       assert.ok(Math.abs(p.y - last.y) < 4 && Math.abs(p.x - last.x) < 4 && Math.abs(p.size - last.size) < 4, `scroll ${scroll}`);
+      assert.ok(Math.abs(p.presence - last.presence) < 0.05, `presence jumps at ${scroll}`);
     }
     last = p;
   }
 });
 
 test('a held sculpture stays inside its slot', () => {
-  // The last slot is excepted: it is already whole on screen when the sculpture is handed to it, so it climbs in
-  // across the bottom edge, briefly below the slot.
-  for (const [k, s] of SLOTS.slice(0, -1).entries()) {
+  for (const [k, s] of SLOTS.entries()) {
     for (let scroll = s.top - VH; scroll <= s.bottom; scroll += 7) {
       const p = place(scroll);
-      if (p.visible && p.t === 0 && p.a === k) {
-        assert.ok(p.y - p.size / 2 >= s.top - scroll - 0.5 && p.y + p.size / 2 <= Math.max(s.bottom - scroll, VH) + 0.5, `slot ${k} @ ${scroll}`);
+      if (p.a === k && p.b === k) {
+        assert.ok(p.y - p.size / 2 >= s.top - scroll - 0.5 && p.y + p.size / 2 <= s.bottom - scroll + 0.5, `slot ${k} @ ${scroll}`);
       }
     }
   }
@@ -116,14 +133,25 @@ test('stages land on their keyframes, clamp beyond them and blend between', () =
   }
 });
 
-test('beside a sticky column the sculpture stays below its foot, drawing in to nothing as the slot ends', () => {
+test('beside a sticky column it keeps below the column at full strength, and has receded before they close', () => {
   const ceiling = 560;
   const slots = [slot(2000, 3600, 290, 300, ceiling), slot(5200, 5800, 300)];
   for (let scroll = 1000; scroll <= 4000; scroll += 2) {
     const p = placeCore({} as Placement, slots, scroll, VH);
-    if (!p.visible) continue;
-    assert.ok(p.y - p.size / 2 >= ceiling - 0.5, `above the column at ${scroll}`);
-    assert.ok(p.y + p.size / 2 <= 3600 - scroll + 0.5, `past the slot at ${scroll}`);
+    if (p.presence < 1e-9) continue;
+    assert.ok(p.y - p.size / 2 >= ceiling - 0.5, `over the column at ${scroll}`);
+    assert.ok(overCopy(p, scroll, slots) <= 0.3 + 1e-6, `over copy at ${scroll}`);
   }
-  assert.equal(placeCore({} as Placement, slots, 3600 - ceiling, VH).visible, false);
+  assert.equal(placeCore({} as Placement, slots, 3600 - ceiling, VH).presence, 0);
+});
+
+test('arriving under a sticky column, it comes forward only below the column', () => {
+  const ceiling = 560;
+  const slots = [slot(0, 700, 300), slot(2000, 3600, 290, 300, ceiling), slot(5200, 5800, 300)];
+  for (let scroll = 0; scroll <= 5000; scroll += 2) {
+    const p = placeCore({} as Placement, slots, scroll, VH);
+    const over = overCopy(p, scroll, slots);
+    if (p.presence > 0.999) assert.ok(over < 0.002, `full strength over copy at ${scroll}: ${over.toFixed(3)}`);
+    if (over > 0.3 + 1e-6) assert.ok(p.presence < 1e-9, `not receded over copy at ${scroll}: ${p.presence}`);
+  }
 });

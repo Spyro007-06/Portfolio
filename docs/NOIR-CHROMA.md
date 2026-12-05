@@ -633,10 +633,96 @@ Production builds of `03d9f93` and of this change were served side by side (`vit
 
 ## 26. Living Core known limitations
 
-- **Selected Work.** The sculpture is in two of six project compositions, by design: the others leave no room that doesn't cover copy or plates. Giving all six a place would mean changing their layouts.
+- **Selected Work.** The sculpture is in two of six project compositions, by design: the others leave no room that doesn't cover copy or plates. Giving all six a place would mean changing their layouts. *(Done in §27: all six now have a place.)*
 - **Steady frame pacing.** At headless Chrome's ~6.9 ms pace, more frames take two intervals than in the baseline (p95 13.8 vs 7.1 ms in the same passes). No steady pass had a frame over 25 ms. This was not measured on a 60 Hz display or real phone/tablet hardware.
 - **Time to live is about 0.6 s later.** More programs compile, in parallel and without a long task; the poster covers the stage meanwhile.
-- **Medium gaps.** If a slot is already fully on screen when the sculpture is handed to it, the sculpture climbs in across the bottom edge and briefly sits below the slot. No current layout does this at the widths tested.
+- **Medium gaps.** If a slot is already fully on screen when the sculpture is handed to it, the sculpture climbs in across the bottom edge and briefly sits below the slot. No current layout does this at the widths tested. *(Superseded in §27: there is no hand-off any more; the sculpture crosses receded.)*
 - **No WebGL.** Three.js logs its own "could not create a WebGL context" errors before the page falls back. As in the baseline, the studio chunk is still downloaded first.
 - **Glass over paper.** three r180's transmission pass clears to white at half alpha, so over the paper sections (no room behind) the prism reads lighter than over the sets.
 - **Fallback stills** don't show the trails, and the Formation intro has a hairline of misregistration in its first frame (ambient motion against the static poster).
+
+# The Living Core, always present
+
+Asked for: a centrepiece that keeps transforming in the background as the page scrolls, with effects around it and motion, and spacing that leaves the transformation visible.
+
+## 27. What changed (2026-12-05)
+
+- **It never leaves.** Between slots the sculpture used to ride off screen and be handed on. Now it stays on screen and *recedes* instead:
+  - `placeCore` returns `presence` (0–1) as well as centre and size. In a slot it is 1. Crossing copy, the sculpture shrinks to 72% (`GHOST.size`) and fades to 22% strength (`GHOST.strength`).
+  - Presence is driven by geometry: the share of the disc outside every slot's band, squared, so it is already back to 0 while any real part of the disc is over copy. In a crossing it is also limited by time near each end (`SETTLE`), so it fades before it moves and settles before it brightens.
+  - A slot carries the sculpture up with its bottom edge until it is a fifth of its size past the top of the screen (`BEYOND`). The next slot brings it in from the same distance below. A crossing takes at least 0.8 viewport heights of scroll (`TRANSIT`), on a smoothstep, so the speed stays under 4 px per px of scroll.
+  - It is still a pure function of `scrollY`: fast, reversed and repeated scrolling land on the same frame.
+- **How it recedes.** After the main pass, a full-screen pass inside the sculpture's stencil blends it towards what is behind it:
+  - over paper, alpha falls so the HTML paper shows through;
+  - over the room, it blends towards the fog colour (#101114).
+  
+  The glow, rim light, trails and motes fade with it. Their fade is applied after the colour-space conversion, so 22% means 22% on screen.
+- **Effects around it.** A field of motes (900 on the high tier, 480 on balanced) on the trails layer. Half sit on the orbit planes and half on tilted shells; each lights at its own threshold of a new `motes` channel in `CoreState`. Per stage: Formation 0.3, Awakening 0.75, Precision 0.45, Complexity 1, Evolution 0.85, Completion 0.3. In Precision they line up into rings with the blades; in Complexity they become a loose cloud. They are warm (coral) at the head and cool (#9fb2ff) at the tail.
+- **Motion.** Scrolling kicks a damped spring (ω 11.4 rad/s, ζ 0.6) driven by scroll speed. It adds to yaw, pitch and the dial, and swirls the motes, then settles. The sculpture also floats by 1.1% of its size. Both are transient: the pose at rest is still a function of scroll alone. Reduced motion never loads the studio, so it sees neither.
+- **Slots.**
+  - **Selected Work: all six projects now have a place**, each in its own spot:
+    - Finance: under the plate, left of the story;
+    - Voice: beside the name, above the pipeline (the story moves below it);
+    - Goa: above the title, left of the card;
+    - Placement: in the drop above its plate;
+    - Musify and Bhoomi: as before.
+    
+    Desktop only (≥1024 px). The page grows by about 800 px at 1440×900; phones are unchanged.
+  - **Expertise:** a second slot follows the sticky intro down the left column (`.expertise__follow`, ≥1024 px).
+  - **Hero:** the slot stops at the content column's edge, and starts right of the copy's glyphs (`data-core-beside`).
+  - A sticky column's own height now counts when it is measured (`Stage.tsx`). A slot under it starts below the column's foot, and a sculpture arriving there comes forward only below it.
+
+## 28. Verification (measured 2026-12-05)
+
+**Placement**, from the live page with the debug hooks (dev build, headless Chrome):
+
+| Viewport | On screen (≥ ⅓ of the disc) | At full strength (presence > 0.9) |
+|---|---|---|
+| 1440×900, before | 59.1% of the scroll | — |
+| 1440×900 | 100% | 40.1% |
+| 1920×1080 | 100% | 47% |
+| 1280×720 | 100% | 35.2% |
+| 1024×768 | 100% | 42.9% |
+
+The 1920, 1280 and 1024 rows were taken before the last glide and hero adjustments.
+
+- **Overlap.** Every visible text, image and control was tested, respecting overflow clipping, against the sculpture's disc wherever presence > 0.5. There were 0 hits at 1024×768, 1280×720, 1440×900, 1920×1080 and 2560×1440.
+- **Contrast** of the secondary text colour against the worst 0.1% of pixels inside the receded sculpture's disc (1440×900):
+  - light sections: 6.6:1 (11.0:1 with nothing behind);
+  - dark sections: 5.6–6.2:1 (8.3–12.1:1).
+
+**Performance.** Production builds of `f9d8ab3` and of this change were served side by side, under the same conditions as §25. Runs alternated, three of each.
+
+| | `f9d8ab3` | This change |
+|---|---|---|
+| Studio live after navigation | 2.90–2.94 s | 2.92–3.44 s |
+| Longest task during boot | 279–297 ms | 282–288 ms |
+| LCP (headless) | 796–848 ms | 816–1288 ms |
+| CLS | 0.0006 | 0.0008–0.0013 |
+| First slow scroll down: frames > 50 ms, worst | 4–5, 125–132 ms | 4–5, 125–139 ms |
+| Slow up, fast down/up: frames > 25 ms | 0 | 0–2 |
+| Same passes: p50 / p95 frame interval | 7.0 / 13.8–13.9 ms | 7.0 / 13.9–14.0 ms |
+| Same passes: frames delivered | — | 5–7% fewer |
+| Selected Work entry and 5× repeated: p99 | ≤ 14 ms | ≤ 14.1 ms |
+| Heap after the passes | 10.3–11.0 MB | 10.6–11.3 MB |
+| Console errors and warnings | none | none |
+
+- **Bundles (gzip):** main 154.7 kB (154.3); studio chunk 147.0 kB (145.0); CSS 8.75 kB (8.6); prerendered HTML 142.3 KiB (142.1).
+- **Tests:** 14 pass. Changed and new:
+  - at full strength it is only in negative space, and it moves only while receded;
+  - it never leaves the screen and reaches full strength in every slot;
+  - presence changes by less than 0.05 per px of scroll;
+  - it arrives under a sticky column only below the column.
+  
+  `tsc -b` and oxlint are clean.
+- **Fallbacks**, against `f9d8ab3`:
+  - 390×844 phone: 13 frames down the page, pixel-identical apart from reveal timing;
+  - reduced motion and `--disable-3d-apis` at 1440×900: stills and posters as before, the studio never goes live, and no new console messages.
+
+## 29. Known limitations
+
+- **Short viewports.** At about 900 px tall and below, the sticky intros of Expertise and Journey leave less than the 140 px minimum beside them, so those sections show only the receded sculpture. At 1280×720 that leaves 35% of the scroll at full strength.
+- **Receding over the set** blends towards one fog colour, an approximation of the room behind it. The floor reflection in the rooms does not recede with the sculpture.
+- **The hero handover** shifts slightly between poster and live frame at 1024, 1280 and 1440 wide and above 1760 px, since the slot now stops at the content column.
+- **Frame pacing.** The extra passes cost 5–7% of delivered frames in headless Chrome at its ~6.9 ms pace, with p50 and p95 unchanged. This was not measured on a 60 Hz display or on real tablet hardware.
+- **The motion is desktop-only.** Phones and tablets in stacked layouts keep the stills, as before.

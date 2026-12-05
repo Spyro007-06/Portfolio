@@ -205,7 +205,7 @@ const ORBITS = [
 export const TRAIL_LAYER = 3;
 
 const trailShader = {
-  uniforms: { uTrail: { value: 0 }, uPhase: { value: [0, 0, 0] }, uHead: { value: new THREE.Color('#ff6a45') }, uTail: { value: new THREE.Color('#9fb2ff') } },
+  uniforms: { uTrail: { value: 0 }, uFade: { value: 1 }, uPhase: { value: [0, 0, 0] }, uHead: { value: new THREE.Color('#ff6a45') }, uTail: { value: new THREE.Color('#9fb2ff') } },
   vertexShader: /* glsl */ `
     attribute float aAngle;
     attribute float aOrbit;
@@ -220,6 +220,7 @@ const trailShader = {
     }`,
   fragmentShader: /* glsl */ `
     uniform float uTrail;
+    uniform float uFade;
     uniform vec3 uHead;
     uniform vec3 uTail;
     varying float vGlow;
@@ -229,8 +230,60 @@ const trailShader = {
       // Premultiplied: over the room it brightens, over paper it reads as a fine coloured line.
       gl_FragColor = vec4(color * a, a * 0.85);
       #include <colorspace_fragment>
+      gl_FragColor *= uFade; // receded, as displayed: the same share the ghost pass keeps of the sculpture
     }`,
 };
+
+/** Motes: a field of fine points on loose orbits of their own round the sculpture, the effect that surrounds it. Each
+ *  mote has a radius, a starting angle, a speed and a seed; the stage decides how many are lit and how far they range,
+ *  and Precision draws them into three flat rings, like the index rings of an instrument. */
+const moteShader = {
+  uniforms: {
+    uTime: { value: 0 }, uSpin: { value: 0 }, uMotes: { value: 0 }, uFade: { value: 1 }, uOrder: { value: 0 }, uSpread: { value: 0 },
+    uPx: { value: 1 }, uHead: { value: new THREE.Color('#ff6a45') }, uTail: { value: new THREE.Color('#9fb2ff') },
+  },
+  vertexShader: /* glsl */ `
+    attribute vec4 aMote; // radius, angle, speed (turns a second, signed), seed
+    attribute vec2 aTilt; // its orbit plane, about X then Y
+    uniform float uTime;
+    uniform float uSpin;
+    uniform float uMotes;
+    uniform float uOrder;
+    uniform float uSpread;
+    uniform float uPx;
+    varying float vSeed;
+    varying float vLit;
+    void main() {
+      float seed = aMote.w;
+      float ring = 1.1 + 0.11 * floor(seed * 3.0);
+      float r = mix(aMote.x * (1.0 + 0.3 * uSpread), ring, uOrder);
+      float a = aMote.y + (uTime * aMote.z + uSpin * (0.4 + seed)) * 6.2832;
+      vec3 p = vec3(cos(a) * r, sin(a) * r, (seed - 0.5) * 0.06 * (1.0 - uOrder));
+      vec2 tilt = aTilt * (1.0 - uOrder);
+      p.yz = mat2(cos(tilt.x), sin(tilt.x), -sin(tilt.x), cos(tilt.x)) * p.yz;
+      p.xz = mat2(cos(tilt.y), -sin(tilt.y), sin(tilt.y), cos(tilt.y)) * p.xz;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      // More of them light as the stage asks for more; each twinkles slowly on its own clock.
+      vLit = clamp((uMotes - seed * 0.92) * 8.0, 0.0, 1.0) * (0.55 + 0.45 * sin(uTime * (0.9 + seed * 1.7) + aMote.y * 5.0));
+      vSeed = seed;
+      gl_PointSize = uPx * (0.6 + 0.9 * fract(seed * 7.31));
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform float uFade;
+    uniform vec3 uHead;
+    uniform vec3 uTail;
+    varying float vSeed;
+    varying float vLit;
+    void main() {
+      float a = smoothstep(0.5, 0.12, length(gl_PointCoord - 0.5)) * vLit;
+      vec3 color = mix(uTail, uHead, smoothstep(0.25, 0.75, fract(vSeed * 3.7)));
+      gl_FragColor = vec4(color * a, a * 0.9); // premultiplied, like the trails
+      #include <colorspace_fragment>
+      gl_FragColor *= uFade;
+    }`,
+};
+
+export type Look = { fade: number; px: number; spin: number };
 
 export type Core = {
   root: THREE.Group;
@@ -239,12 +292,14 @@ export type Core = {
   light: THREE.PointLight;
   /** Every surface material, so the studio can give them their environment and the paper stencil. */
   materials: THREE.MeshPhysicalMaterial[];
-  /** `scale` is the sculpture's world scale, which the inner light's reach and strength follow. */
-  apply(state: CoreState, time: number, scale: number): void;
+  /** `scale` is the sculpture's world scale, which the inner light's reach and strength follow. `look` is how it is seen:
+   *  `fade` its strength (1 in negative space, lower behind the copy), `px` device pixels per model unit on screen, and
+   *  `spin` extra turns the motes have been swept by the scroll. */
+  apply(state: CoreState, time: number, scale: number, look?: Look): void;
   dispose(): void;
 };
 
-export function createCore(detail: { textureSize: number; segments: number }): Core {
+export function createCore(detail: { textureSize: number; segments: number; motes: number }): Core {
   const disposables: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(x: T) => (disposables.push(x), x);
   const seg = detail.segments;
@@ -415,6 +470,36 @@ export function createCore(detail: { textureSize: number; segments: number }): C
   trails.frustumCulled = false;
   root.add(trails);
 
+  /* Motes: half on the three orbits' planes, half on planes of their own, so the field reads as one cloud. */
+  let seed = 11;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const moteData = new Float32Array(detail.motes * 4);
+  const tiltData = new Float32Array(detail.motes * 2);
+  for (let i = 0; i < detail.motes; i += 1) {
+    const o = ORBITS[i % ORBITS.length];
+    const own = i % 2 === 1;
+    moteData.set([1.05 + 0.55 * rand() ** 1.4, rand() * Math.PI * 2, (0.012 + rand() * 0.04) * (rand() < 0.7 ? 1 : -1), rand()], i * 4);
+    tiltData.set(own ? [(rand() - 0.5) * 1.8, (rand() - 0.5) * 1.8] : [o.tilt[0] + (rand() - 0.5) * 0.2, o.tilt[1] + (rand() - 0.5) * 0.2], i * 2);
+  }
+  const moteGeometry = keep(new THREE.BufferGeometry());
+  moteGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(detail.motes * 3), 3));
+  moteGeometry.setAttribute('aMote', new THREE.BufferAttribute(moteData, 4));
+  moteGeometry.setAttribute('aTilt', new THREE.BufferAttribute(tiltData, 2));
+  const moteMaterial = keep(
+    new THREE.ShaderMaterial({
+      ...moteShader,
+      uniforms: THREE.UniformsUtils.clone(moteShader.uniforms),
+      transparent: true,
+      premultipliedAlpha: true,
+      depthWrite: false,
+    }),
+  );
+  const motes = new THREE.Points(moteGeometry, moteMaterial);
+  motes.layers.set(TRAIL_LAYER);
+  motes.frustumCulled = false;
+  root.add(motes);
+  const mu = moteMaterial.uniforms;
+
   /* ---------- per frame ---------- */
   const m4 = new THREE.Matrix4();
   const rz = new THREE.Matrix4();
@@ -434,7 +519,7 @@ export function createCore(detail: { textureSize: number; segments: number }): C
     root,
     light: glow,
     materials,
-    apply(s, time, scale) {
+    apply(s, time, scale, look = { fade: 1, px: 1, spin: 0 }) {
       const t = time / 1000;
       // Ambient motion is small and bounded and never changes what the scroll set: the scale drifts, the rings breathe
       // a few hundredths of a radian, the coil turns and the blades travel their orbits.
@@ -459,7 +544,7 @@ export function createCore(detail: { textureSize: number; segments: number }): C
 
       coilMaterial.emissiveIntensity = 0.9 + 3.6 * s.glow;
       inlayMaterial.emissiveIntensity = 0.25 + 2.8 * s.inlay;
-      glow.intensity = s.glow * 5 * scale * scale;
+      glow.intensity = s.glow * 5 * scale * scale * look.fade;
       glow.distance = 1.5 * scale;
       for (const [m, base] of envBase) m.envMapIntensity = base * s.env;
 
@@ -485,7 +570,17 @@ export function createCore(detail: { textureSize: number; segments: number }): C
       }
       fragments.instanceMatrix.needsUpdate = true;
       trailMaterial.uniforms.uTrail.value = s.trail;
+      trailMaterial.uniforms.uFade.value = look.fade;
       trails.visible = s.trail > 0.002;
+
+      mu.uTime.value = t;
+      mu.uSpin.value = look.spin;
+      mu.uMotes.value = s.motes;
+      mu.uFade.value = look.fade;
+      mu.uOrder.value = s.align * (1 - s.orbit);
+      mu.uSpread.value = s.spread;
+      mu.uPx.value = look.px * 0.016;
+      motes.visible = s.motes > 0.002;
     },
     dispose: () => disposables.forEach((d) => d.dispose()),
   };

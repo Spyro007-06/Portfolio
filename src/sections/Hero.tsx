@@ -29,8 +29,8 @@ export function Hero() {
 
   return (
     <section id="top" className="section section--stage hero" data-theme="dark" aria-labelledby="hero-title" ref={ref}>
-      {/* Formation: the Living Core's place, right of the headline (outside .hero__inner, which scroll moves). */}
-      <div className="core-slot hero__core" data-core="0" data-core-fit="0.92" aria-hidden="true" />
+      {/* Formation: the Living Core's place, right of the headline's words (outside .hero__inner, which scroll moves). */}
+      <div className="core-slot hero__core" data-core="0" data-core-fit="0.92" data-core-beside=".hero__copy" aria-hidden="true" />
       <div className="wrap hero__inner">
         <div className="hero__copy">
           <p className="serif hero__hello">{hero.hello}</p>

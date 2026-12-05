@@ -103,13 +103,14 @@
   display: none;
 }
 
-/* Right of the copy, between the navigation and the facts. */
+/* Right of the copy, between the navigation and the facts, and inside the column's edge: past it, on wide screens,
+   hangs the scroll cue. */
 .hero__core {
   position: absolute;
   top: var(--nav-h);
   bottom: 104px;
   left: 57%;
-  right: var(--margin);
+  right: max(var(--margin), (100% - var(--max)) / 2);
 }
 
 .hero__cue {

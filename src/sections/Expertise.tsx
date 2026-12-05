@@ -42,6 +42,8 @@ export function Expertise() {
         </div>
 
         <div className="grid expertise__grid">
+          {/* Still Complexity, turned another way: it keeps to the column under the sticky intro while the list is read. */}
+          <div className="core-slot expertise__follow" data-core="3" data-core-variant="2" data-core-after=".expertise__intro" aria-hidden="true" />
           <div className="expertise__intro">
             <h2 id="expertise-title" className="display expertise__title">
               {expertise.heading} <em className="serif accent-word">{expertise.accent}</em>

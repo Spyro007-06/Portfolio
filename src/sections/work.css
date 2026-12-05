@@ -63,8 +63,9 @@
 }
 
 .work__list {
+  --list-gap: clamp(120px, 17vw, 260px);
   display: grid;
-  gap: clamp(120px, 17vw, 260px);
+  gap: var(--list-gap);
   margin-top: clamp(96px, 12vw, 180px);
 }
 
@@ -517,40 +518,88 @@
 /* ---------- six compositions (desktop) ---------- */
 
 @media (min-width: 1024px) {
-  /* 01 — split: a large paper plate, the story set low beside it. */
+  /* Every project keeps a place for the sculpture (`.project__core`), each in its own spot in the composition. */
+  .project__core {
+    display: block;
+    align-self: stretch;
+  }
+
+  /* 01 — split: a large paper plate, the story set low beside it; the sculpture under the plate, left of the story. */
+  .project--finance .project__grid {
+    grid-template-rows: auto minmax(clamp(280px, 40vh, 440px), auto);
+  }
+
   .project--finance .project__plate {
     grid-column: 1 / span 7;
+    grid-row: 1;
     aspect-ratio: 800 / 680;
+  }
+
+  .project--finance .project__core {
+    grid-column: 1 / span 7;
+    grid-row: 2;
   }
 
   .project--finance .project__text {
     grid-column: 9 / span 4;
+    grid-row: 1 / span 2;
     align-self: end;
   }
 
-  /* 02 — panorama: the full pipeline across the page, the text in three columns beneath. */
+  /* 02 — panorama: the name and the sculpture above the full pipeline, the story beneath it. */
+  .project--voice .project__text {
+    display: contents;
+  }
+
+  .project--voice .project__head {
+    grid-column: 1 / span 6;
+    grid-row: 1;
+    align-self: end;
+  }
+
+  .project--voice .project__core {
+    grid-column: 7 / -1;
+    grid-row: 1;
+    min-height: clamp(280px, 38vh, 420px);
+  }
+
   .project--voice .project__plate {
     grid-column: 1 / -1;
+    grid-row: 2;
     aspect-ratio: 1050 / 450;
   }
 
-  .project--voice .project__text {
-    grid-column: 1 / -1;
-    grid-template-columns: 5fr 4fr 3fr;
-    column-gap: var(--gutter);
+  .project--voice .project__desc {
+    grid-column: 1 / span 6;
+    grid-row: 3;
   }
 
-  /* 03 — portrait: the card on the right, the title given room on the left. */
+  .project--voice .project__aside {
+    grid-column: 8 / span 5;
+    grid-row: 3;
+  }
+
+  /* 03 — portrait: the card on the right; on the left the sculpture above and the title below. */
+  .project--goa .project__grid {
+    grid-template-rows: minmax(clamp(260px, 34vh, 380px), auto) auto;
+  }
+
   .project--goa .project__plate {
     grid-column: 7 / span 6;
-    grid-row: 1;
+    grid-row: 1 / span 2;
+    align-self: center;
     aspect-ratio: 640 / 800;
+  }
+
+  .project--goa .project__core {
+    grid-column: 1 / span 5;
+    grid-row: 1;
   }
 
   .project--goa .project__text {
     grid-column: 1 / span 5;
-    grid-row: 1;
-    align-self: center;
+    grid-row: 2;
+    align-self: end;
   }
 
   .project--goa .project__title {
@@ -602,19 +651,22 @@
     grid-row: 1;
   }
 
-  /* The sculpture joins two of the six: left of the record, under its title, and beside the panel under the map. The
-     others fill their width or leave too little room; it waits for them to pass, which keeps it from crossing copy. */
-  .project--music .project__core,
-  .project--agri .project__core {
-    display: block;
-    align-self: stretch;
+  /* Placement's sculpture hangs in the drop above its plate: the gap before the project and the plate's offset. */
+  .project--placement .project__core {
+    grid-column: 6 / span 7;
+    grid-row: 1;
+    align-self: start;
+    height: calc(var(--list-gap) + clamp(60px, 8vw, 140px) - 40px);
+    margin-top: calc(40px - var(--list-gap));
   }
 
+  /* Music: left of the record, under its title. */
   .project--music .project__core {
     grid-column: 1 / span 3;
     grid-row: 2;
   }
 
+  /* Bhoomi: beside the panel, under the map. */
   .project--agri .project__core {
     grid-column: 7 / span 6;
     grid-row: 2;
