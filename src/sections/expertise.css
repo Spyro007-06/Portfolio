@@ -1,3 +1,10 @@
+/* A band of open paper before the list: the sculpture's widest moment. Desktop and landscape only. */
+.expertise__core {
+  position: relative;
+  height: clamp(300px, 56vh, 620px);
+  margin-bottom: clamp(24px, 4vh, 48px);
+}
+
 .expertise__grid {
   row-gap: 64px;
 }

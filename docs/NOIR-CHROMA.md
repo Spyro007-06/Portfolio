@@ -540,3 +540,103 @@ Hero only. Findings before any change, from the code and from real-GPU captures 
 - **Bearing disc.** It reads a little dark at the opening angle.
 - **Phone font swap.** On phones the lead re-wraps when Inter arrives (section 21). This predates Phase 4. The clean fix is a metric-matched fallback font for the whole site, which is a global typography change and outside this phase.
 - **`1lh` support.** It needs Chrome 109, Safari 16.4 or Firefox 120. Older browsers ignore it and keep the old behaviour.
+
+## 23. The Living Core: audit (2026-12-05)
+
+Starting point: Phase 4 (`03d9f93`). Findings before any change:
+
+- **Two objects, three scenes.** The hero and the finale each showed the instrument; Selected Work had its own gallery of plates. Between them the 3D switched off. Nothing travelled.
+- **Stage toggles.** `Stage.tsx` switched the studio by section (hero, work, contact) with separate ScrollTriggers.
+- **Opaque sheets.** About and Expertise are paper sheets with `isolation: isolate`, painted over the fixed canvas. Nothing in 3D could appear on them.
+- **Kept:** the palette, type, copy, section order and every project fact; the room, the gallery and its plates; Lenis on the GSAP ticker; posters first, the lazy studio chunk, stacked layouts with stills, reduced motion and context-loss handling.
+
+## 24. What the Living Core changed
+
+- **One sculpture** (`src/stage/core.ts`, which replaces `instrument.ts`). A kinetic object, not primitives:
+  - an outer ring of six engraved ceramic sectors with index ticks;
+  - a crowned chrome band on pins;
+  - an inner graphite gimbal with an emissive coral inlay line;
+  - a glass prism core between spider plates, wound with a glowing helix;
+  - 24 titanium blades and three orbit trails.
+
+  Every layer turns on its own axis. One `apply(state)` drives it from 15 numbers (`CoreState`).
+- **Six stages, one object** (`STAGES` in `choreography.ts`):
+
+  | Stage | Section | What changes |
+  |---|---|---|
+  | Formation | Hero | Assembles: rings close, glow low |
+  | Awakening | About | Gimbals open, the inlay lights |
+  | Precision | Selected Work | Rings square up; the blades align as index marks |
+  | Complexity | Expertise | Sectors part, blades lift onto orbits, trails run |
+  | Evolution | Journey | Turned further, glow at its strongest |
+  | Completion | Contact | Closed again, restrained |
+
+  Projects get variants of Precision (`data-core-variant`), so each composition differs.
+- **Slots, not scenes.**
+  - Each section marks the negative space the sculpture may use with an empty `div.core-slot[data-core]`.
+  - `Stage.tsx` measures slots on every ScrollTrigger refresh.
+    - `data-core-after` starts a slot below a sibling. Beside a sticky column, the sculpture also stays below that column's foot.
+    - `data-core-beside` starts a slot to the right of a sibling's actual glyphs. The About statement wraps differently at every width.
+  - `placeCore` maps the scroll position to centre, size and the two stages being mixed. It is a pure function of `scrollY`, so fast, reverse and repeated scrolling land on the same frame. Rules:
+    - slots that nearly touch (hero → About) share a glide;
+    - with copy between two slots, the sculpture rides off with its slot and is handed on only when it is fully off screen (orbits included);
+    - if the next slot is already in view, it climbs in from the bottom edge, 1.6× the page speed;
+    - beside a sticky column (Journey) it draws in to nothing as the slot closes, instead of sliding under the column.
+- **Selected Work.**
+  - It appears under the section title, left of the Musify record and beside the Bhoomi panel.
+  - The other four projects fill their width or leave too little room (the Finance plate leaves 185 px). It waits for them to pass, which keeps it off their copy and images.
+- **One canvas, see-through paper.**
+  - The canvas is transparent and sits above the paper backgrounds (`[data-paper]`), below the section content.
+  - Each frame, after the scene, a fullscreen pass erases the room wherever paper is on screen, with rounded top corners and the sheets' entrance scale. The sculpture writes stencil 1 and survives the pass.
+  - When paper fills the screen, the room isn't drawn at all.
+- **Camera-relative sculpture.**
+  - The sculpture hangs on a ray through its slot's screen point, at the pose's depth, sized to the slot. Its environment and the orange rim spot turn with the camera, so nothing jumps when a set cuts.
+  - In the rooms it is pulled nearer when that depth would sink it into the floor. On screen nothing changes; only its reflection does.
+- **Formation on load.** The live sculpture first matches the poster it fades in over. After 0.7 s it opens and locks back together over 2.4 s.
+- **Fallbacks.**
+  - The four posters were re-rendered from the new scene.
+  - Two transparent stills (`core-precision.webp`, `core-complexity.webp`, 38–39 kB, lazy) fill the Work-title and Expertise bands. They show until the live sculpture takes over, and for good when it never does: reduced motion, Save-Data, no WebGL. `.stage.is-live ~ main` hides them.
+  - Stacked layouts hide every slot.
+- **Two boot fixes found by profiling.**
+  - The glass's transmission pass needs render-target variants of every opaque material. Left to the first frame, they linked one after another in a single 2.2–2.5 s task. They are now compiled with `compileAsync` against a render target at boot.
+  - The glow light is no longer inside `root`. Hiding the sculpture changed the scene's light count and recompiled every material on the first scroll (four tasks of up to 477 ms). The light stays in the scene and goes dark instead.
+
+## 25. Living Core verification (measured 2026-12-05)
+
+Production builds of `03d9f93` and of this change were served side by side (`vite preview`). Each was driven by the same CDP script in headless Chrome at 1440×900, on the machine's GPU (ANGLE, Intel Iris Xe, D3D11). Runs alternated, two of each. Headless Chrome paced frames at about 6.9 ms here, so a frame interval of 13.8–14 ms means one missed interval at that pace, not at 60 Hz.
+
+| | Baseline `03d9f93` | Living Core |
+|---|---|---|
+| Studio live after navigation | 2.28–2.61 s | 2.87–3.25 s |
+| Longest task during boot | 274–293 ms | 277–290 ms |
+| LCP (headless) | 728–868 ms | 816–1016 ms |
+| CLS | 0.0006–0.0007 | 0.0006–0.0007 |
+| First slow scroll down (1200 px/s): frames > 50 ms, worst | 3, 111–118 ms | 4, 125 ms |
+| Slow scroll up, fast down/up (6000 px/s): frames > 25 ms | 0–2 | 0–1 |
+| Same passes: p95 frame interval | 7.1–13.7 ms | 13.8–13.9 ms |
+| Entry into Selected Work (2400 px/s), and 5× repeated at 9000 px/s | p99 ≤ 7.3 ms | p99 ≤ 14 ms, no frame > 14 ms |
+| Contact (finale) pass, worst frame | 14–27.9 ms | 14.1–21.1 ms |
+| Heap after GC, before → after the passes | 9.0–10.1 → 9.7–10.4 MB | 9.6–9.7 → 10.7–11.4 MB |
+| Console errors and warnings | none | none |
+
+- **Leak check.** Four rounds of six full-page passes and twelve jumps into Selected Work, with GC before each reading. Heap 9.8 → 10.3 → 12.0 → 10.5 → 10.7 MB, so it does not climb (baseline 8.6 → 10.4). DOM nodes 2848 (baseline 2832, +16 for the slots and stills); listeners 242 (238).
+- **Bundles (gzip):** main 154.3 kB (baseline 152.7); studio chunk 145.0 kB (141.0); CSS 8.6 kB (8.3); prerendered HTML 142.1 KiB (140.6).
+- **Tests:** 12 pass. Five are new: no crossing copy between slots, continuity at every pixel of scroll, held sculpture inside its slot, stage keyframes and clamping, and the sticky-column ceiling. `tsc -b` and oxlint are clean.
+- **Captured and inspected:**
+  - every half-viewport of the page at 1440×900, and every three quarters at 1024×768 and 900×700;
+  - reduced motion at 1440×900; `--disable-3d-apis` at 1440×900; a 390×844 phone;
+  - the Journey ending in seven steps;
+  - resize between 1440×900, 1180×820 and 1280×720 at About, Expertise and Musify, with slots re-measured;
+  - a reload mid-page (scroll restored, live again);
+  - `WEBGL_lose_context` (falls back to the poster, live again after restore, still one canvas);
+  - the poster-to-live handover frame by frame.
+
+## 26. Living Core known limitations
+
+- **Selected Work.** The sculpture is in two of six project compositions, by design: the others leave no room that doesn't cover copy or plates. Giving all six a place would mean changing their layouts.
+- **Steady frame pacing.** At headless Chrome's ~6.9 ms pace, more frames take two intervals than in the baseline (p95 13.8 vs 7.1 ms in the same passes). No steady pass had a frame over 25 ms. This was not measured on a 60 Hz display or real phone/tablet hardware.
+- **Time to live is about 0.6 s later.** More programs compile, in parallel and without a long task; the poster covers the stage meanwhile.
+- **Medium gaps.** If a slot is already fully on screen when the sculpture is handed to it, the sculpture climbs in across the bottom edge and briefly sits below the slot. No current layout does this at the widths tested.
+- **No WebGL.** Three.js logs its own "could not create a WebGL context" errors before the page falls back. As in the baseline, the studio chunk is still downloaded first.
+- **Glass over paper.** three r180's transmission pass clears to white at half alpha, so over the paper sections (no room behind) the prism reads lighter than over the sets.
+- **Fallback stills** don't show the trails, and the Formation intro has a hairline of misregistration in its first frame (ambient motion against the static poster).

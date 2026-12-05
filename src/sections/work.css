@@ -7,6 +7,33 @@
   align-items: end;
 }
 
+.work__core {
+  display: none;
+}
+
+/* Desktop: open space above the title, where the sculpture squares up before the first project. */
+@media (min-width: 1024px) {
+  .work__intro-grid {
+    grid-template-rows: minmax(clamp(240px, 40vh, 440px), auto) auto;
+  }
+
+  .work__core {
+    position: relative;
+    display: block;
+    grid-column: 1 / span 7;
+    grid-row: 1;
+    align-self: stretch;
+  }
+
+  .work__title {
+    grid-row: 2;
+  }
+
+  .work__intro {
+    grid-row: 1 / span 2;
+  }
+}
+
 .work__title {
   grid-column: 1 / span 7;
   font-size: var(--step-5);
@@ -44,6 +71,10 @@
 .project__grid {
   row-gap: 36px;
   align-items: start;
+}
+
+.project__core {
+  display: none;
 }
 
 /* ---------- the plate ---------- */
@@ -569,6 +600,24 @@
   .project--placement .project__text {
     grid-column: 1 / span 4;
     grid-row: 1;
+  }
+
+  /* The sculpture joins two of the six: left of the record, under its title, and beside the panel under the map. The
+     others fill their width or leave too little room; it waits for them to pass, which keeps it from crossing copy. */
+  .project--music .project__core,
+  .project--agri .project__core {
+    display: block;
+    align-self: stretch;
+  }
+
+  .project--music .project__core {
+    grid-column: 1 / span 3;
+    grid-row: 2;
+  }
+
+  .project--agri .project__core {
+    grid-column: 7 / span 6;
+    grid-row: 2;
   }
 
   /* 06 — overlap: a wide contour map, the text set on an ink panel over its corner. */

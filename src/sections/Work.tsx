@@ -18,6 +18,8 @@ function ProjectEntry({ p, i }: { p: Project; i: number }) {
   return (
     <li className={`project project--${p.id}`} id={`work-${p.id}`}>
       <article className="grid project__grid" aria-labelledby={`work-${p.id}-title`}>
+        {/* Precision, composed differently for each project that leaves room for it (see work.css). */}
+        <div className="core-slot project__core" data-core="2" data-core-variant={i + 1} aria-hidden="true" />
         <div className="project__plate">
           {primary ? (
             // Mouse shortcut to the same destination as the labelled link below; kept out of the tab order.
@@ -305,6 +307,10 @@ export function Work() {
         </header>
 
         <div className="grid work__intro-grid">
+          {/* Precision: the sculpture squares up above the title before the projects begin. */}
+          <div className="core-slot work__core" data-core="2" aria-hidden="true">
+            <img className="core-slot__still" src="/renders/core-precision.webp" width={720} height={720} alt="" loading="lazy" decoding="async" />
+          </div>
           <h2 id="work-title" className="display work__title">
             Selected <em className="serif accent-word">work</em>
           </h2>

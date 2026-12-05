@@ -42,20 +42,24 @@ export function About() {
 
   return (
     <section id="about" className="section section--sheet about" data-theme="light" aria-labelledby="about-title" ref={ref}>
-      <div className="sheet-bg" aria-hidden="true" />
+      <div className="sheet-bg" data-paper aria-hidden="true" />
       <div className="wrap">
-        <header className="section-head">
-          <span className="label">
-            <span className="label__n">01</span> About
-          </span>
-          <span className="label">
-            {person.location} · {person.coords}
-          </span>
-        </header>
+        <div className="about__top">
+          {/* Awakening: the sculpture opens in the space right of the statement. */}
+          <div className="core-slot about__core" data-core="1" data-core-after=".section-head" data-core-beside=".about__statement" aria-hidden="true" />
+          <header className="section-head">
+            <span className="label">
+              <span className="label__n">01</span> About
+            </span>
+            <span className="label">
+              {person.location} · {person.coords}
+            </span>
+          </header>
 
-        <h2 id="about-title" className="display about__statement">
-          {about.statement} <em className="serif accent-word">{about.accent}</em>
-        </h2>
+          <h2 id="about-title" className="display about__statement">
+            {about.statement} <em className="serif accent-word">{about.accent}</em>
+          </h2>
+        </div>
         <div className="spectrum-rule" aria-hidden="true" />
 
         <div className="grid about__intro">

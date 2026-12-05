@@ -1,5 +1,24 @@
 .journey {
   --bg: var(--ink-2);
+  background: transparent; /* its ink is a .backdrop under the canvas, like the paper sheets */
+}
+
+.journey__core {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .journey__core {
+    display: block;
+    grid-column: 1 / span 4;
+    grid-row: 1;
+    align-self: stretch;
+  }
+
+  .journey__intro,
+  .timeline {
+    grid-row: 1;
+  }
 }
 
 .journey__grid {

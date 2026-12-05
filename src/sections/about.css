@@ -1,3 +1,13 @@
+.about__top {
+  position: relative;
+}
+
+/* The open paper right of the statement. */
+.about__core {
+  position: absolute;
+  inset: 0 0 0 50%; /* Stage.tsx narrows it to the right of the statement's words */
+}
+
 .about__statement {
   font-size: var(--step-5);
   letter-spacing: -0.045em;

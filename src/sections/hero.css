@@ -103,6 +103,15 @@
   display: none;
 }
 
+/* Right of the copy, between the navigation and the facts. */
+.hero__core {
+  position: absolute;
+  top: var(--nav-h);
+  bottom: 104px;
+  left: 57%;
+  right: var(--margin);
+}
+
 .hero__cue {
   position: absolute;
   top: 50%;
