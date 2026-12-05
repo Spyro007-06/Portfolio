@@ -1,230 +1,132 @@
 import { useEffect, useRef } from 'react';
 import { DESKTOP, FINE_POINTER, STACKED, ScrollTrigger, gsap, prefersReducedMotion } from '../lib/motion';
-import { CHAPTER, type Slot } from './choreography';
-import type { Paper, StageInput, Studio, Tier } from './studio';
+import type { Kind, Node } from './path';
+import type { Frame, Tier, ThreadView } from './thread';
 
-const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-
-/** The display’s frame period: the lower quartile of 16 rAF intervals (about a quarter second), so a few slow boot frames don’t count. */
-const framePeriod = () =>
-  new Promise<number>((resolve) => {
-    const gaps: number[] = [];
-    let prev = 0;
-    const tick = (now: number) => {
-      if (prev) gaps.push(now - prev);
-      prev = now;
-      if (gaps.length < 16) requestAnimationFrame(tick);
-      else resolve(gaps.sort((a, b) => a - b)[4]);
-    };
-    requestAnimationFrame(tick);
-  });
-
-/** The sculpture's negative space in one section, measured off the page. See `Slot` in choreography.ts. */
-/** The right edge of the glyphs in `el`: a block's own box spans the column, however short its lines. */
-function inkRight(el: HTMLElement) {
-  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-  const range = document.createRange();
-  let right = 0;
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    range.selectNodeContents(node);
-    for (const rect of range.getClientRects()) right = Math.max(right, rect.right);
+/** A box in document pixels from the layout itself, ignoring transforms: reveals move some nodes' ancestors. */
+function docBox(el: HTMLElement) {
+  let x = 0;
+  let y = 0;
+  for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) {
+    x += e.offsetLeft;
+    y += e.offsetTop;
   }
-  return right;
+  return { x, y, w: el.offsetWidth, h: el.offsetHeight };
 }
 
-function measureSlot(el: HTMLElement, vh: number): Slot | null {
-  const r = el.getBoundingClientRect();
-  if (!r.width || !r.height) return null; // not laid out at this breakpoint
-  const d = el.dataset;
-  // `data-core-beside`: the space starts right of that sibling's words, wherever this width wraps them.
-  const beside = d.coreBeside ? el.parentElement?.querySelector<HTMLElement>(d.coreBeside) : null;
-  const left = beside ? Math.max(r.left, inkRight(beside) + 48) : r.left;
-  const width = r.right - left;
-  if (width < 120) return null;
-  let top = r.top + window.scrollY;
-  const bottom = r.bottom + window.scrollY;
-  // `data-core-after`: the space starts below that sibling. Beside a sticky column (Journey) the sculpture also keeps
-  // to the part of the screen below where that column sticks.
-  let above = 0;
-  const after = d.coreAfter ? el.parentElement?.querySelector<HTMLElement>(d.coreAfter) : null;
-  if (after) {
-    const gap = 32;
-    const style = getComputedStyle(after);
-    if (style.position === 'sticky') {
-      // Where it is stuck depends on the scroll; unstuck it starts level with the slot, at the top of their grid row.
-      top += after.offsetHeight + gap;
-      above = (parseFloat(style.top) || 0) + after.offsetHeight + gap;
-    } else top = after.getBoundingClientRect().bottom + window.scrollY + gap;
-  }
-  const size = Number(d.coreFit ?? 0.86) * Math.min(width, bottom - top, vh - above);
-  // Too little room (a short screen under a tall sticky column): no slot, and the sculpture stays receded here.
-  if (size < 140) return null;
-  return {
-    top,
-    bottom,
-    x: left + width * Number(d.coreX ?? 0.5),
-    rest: above + (vh - above) * Number(d.coreY ?? 0.5),
-    size,
-    ceiling: above || -Infinity,
-    stage: Number(d.core),
-    variant: Number(d.coreVariant ?? 0),
-  };
+/** Every `[data-thread]` box in reading order: the thread passes through or forms round each one (see path.ts). Nodes
+ *  hidden at this breakpoint (no offsetParent) are skipped. */
+function measure(): Node[] {
+  return Array.from(document.querySelectorAll<HTMLElement>('[data-thread]')).flatMap((el) =>
+    el.offsetParent ? [{ kind: el.dataset.thread as Kind, ...docBox(el), z: Number(el.dataset.z ?? 0), phase: Number(el.dataset.phase ?? 0.6) }] : [],
+  );
 }
 
 /**
- * The fixed layer of the page's 3D. It always shows a still render (the poster) behind the hero and Contact; on
- * screens that can afford it, the live studio is imported after load and fades in over it, and the Living Core then
- * travels the whole page. Phones, reduced motion, Save-Data and WebGL failures all keep the stills, and every word on
- * the page stays HTML either way.
+ * The fixed canvas behind the page, where the thread is drawn. Where it is expected (not stacked, no reduced motion;
+ * set early by the script in index.html as `html.thread-3d`), the 2D rail and drawings stay hidden; the live thread is
+ * imported after load and draws itself in. If it cannot run (Save-Data, no WebGL, a failed chunk, a lost context),
+ * `thread-3d` comes off and the 2D spine takes over. Every word on the page is HTML either way.
  */
 export function Stage() {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    const stage = ref.current!;
-    const canvas = stage.querySelector('canvas')!;
-    const byId = (id: string) => document.getElementById(id)!;
-    const hero = byId('top');
-    const about = byId('about');
-    const work = byId('work');
-    const journey = byId('journey');
-    const contact = byId('contact');
-    const contactPoster = stage.querySelector<HTMLImageElement>('.stage__poster--contact')!;
-    const plates = Array.from(work.querySelectorAll<HTMLElement>('.project__plate'));
-    const slots = Array.from(document.querySelectorAll<HTMLElement>('[data-core]'));
-    const papers = Array.from(document.querySelectorAll<HTMLElement>('[data-paper]'));
-
-    const input: StageInput = { chapter: CHAPTER.hero, hero: 0, work: 0, contact: 0, px: 0, py: 0, exhibits: [], slots: [], papers: [] };
-    let studio: Studio | null = null;
-    let booting = false;
+    const canvas = ref.current!;
+    const root = document.documentElement;
     const stacked = matchMedia(STACKED);
-    // The sculpture is on every screen of the page, so the studio runs whenever the page is visible (it pauses itself
-    // in a background tab) and the layout is not stacked.
-    const sync = () => {
-      stage.classList.toggle('is-contact', input.chapter === CHAPTER.finale);
-      studio?.setActive(!stacked.matches);
-    };
-
-    // Set cuts sit at the middles of About and Journey, where paper covers the screen.
-    const marks = { aboutMid: 0, journeyMid: 0, workTop: 0 };
-    const docTop = (el: Element) => el.getBoundingClientRect().top + window.scrollY;
-    const measure = () => {
-      const vh = window.innerHeight;
-      const vw = window.innerWidth;
-      marks.aboutMid = docTop(about) + about.offsetHeight / 2 - vh / 2;
-      marks.journeyMid = docTop(journey) + journey.offsetHeight / 2 - vh / 2;
-      marks.workTop = docTop(work);
-      // Layout boxes, not the plates' animated transforms: offsetWidth/Height ignore transforms, and plates are only
-      // ever clipped, never moved.
-      input.exhibits = plates.map((plate) => {
-        const r = plate.getBoundingClientRect();
-        const top = r.top + window.scrollY;
-        return {
-          id: plate.closest('.project')!.id.replace('work-', ''),
-          at: (top + plate.offsetHeight / 2 - vh / 2 - marks.workTop) / vh,
-          x: ((r.left + plate.offsetWidth / 2) / vw) * 2 - 1,
-          w: plate.offsetWidth / vw,
-          h: plate.offsetHeight / vh,
-        };
-      });
-      input.slots = slots.map((el) => measureSlot(el, vh)).filter((s): s is Slot => s !== null).sort((a, b) => a.top - b.top);
-      // Paper boxes from their sections (the paper itself is scaled by GSAP; the live scale is read every frame).
-      input.papers = papers.map((el): Paper => {
-        const r = el.parentElement!.getBoundingClientRect();
-        return {
-          top: r.top + window.scrollY,
-          bottom: r.bottom + window.scrollY,
-          left: r.left,
-          right: r.right,
-          radius: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0,
-          scale: () => Number(gsap.getProperty(el, 'scaleX')) || 1,
-        };
-      });
-    };
-    const sample = (y: number) => {
-      const chapter = y >= marks.journeyMid ? CHAPTER.finale : y >= marks.aboutMid ? CHAPTER.gallery : CHAPTER.hero;
-      input.work = (y - marks.workTop) / window.innerHeight;
-      if (chapter !== input.chapter) {
-        input.chapter = chapter;
-        sync();
-      }
-    };
-    const onRefresh = () => {
-      measure();
-      sample(window.scrollY);
-    };
-    ScrollTrigger.addEventListener('refresh', onRefresh);
-    onRefresh();
-
-    const triggers = [
-      ScrollTrigger.create({ start: 0, end: 'max', onUpdate: (s) => sample(s.scroll()) }),
-      ScrollTrigger.create({ trigger: hero, start: 'top top', end: 'bottom top', onUpdate: (s) => (input.hero = s.progress) }),
-      ScrollTrigger.create({ trigger: contact, start: 'top bottom', end: 'bottom bottom', onUpdate: (s) => (input.contact = s.progress) }),
-      // The contact still is only fetched once someone is heading that way: two screens before it arrives.
-      ScrollTrigger.create({
-        trigger: contact,
-        start: () => `top bottom+=${window.innerHeight * 2}`,
-        once: true,
-        onEnter: () => (contactPoster.src = contactPoster.dataset.src!),
-      }),
-    ];
-
     const fine = matchMedia(FINE_POINTER);
+    const saveData = !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    const wantsWebGL = () => !stacked.matches && !prefersReducedMotion() && !saveData;
+
+    let view: ThreadView | null = null;
+    let booting = false;
+    let failed = false;
+    let cancelled = false;
+    const state: Frame = { scroll: window.scrollY, px: 0, py: 0, intro: 0, time: 0 };
+    const pointer = { x: 0, y: 0 };
+
+    const sync = () => {
+      root.classList.toggle('thread-live', !!view && !stacked.matches);
+      root.classList.toggle('thread-3d', !failed && wantsWebGL());
+    };
+
+    const tick = (time: number) => {
+      if (!view || stacked.matches) return;
+      state.scroll = window.scrollY;
+      state.px += (pointer.x - state.px) * 0.05;
+      state.py += (pointer.y - state.py) * 0.05;
+      state.time = time;
+      view.render(state);
+    };
+
+    const onRefresh = () => view?.setNodes(measure());
+    ScrollTrigger.addEventListener('refresh', onRefresh);
+
     const onPointer = (e: PointerEvent) => {
       if (!fine.matches || e.pointerType !== 'mouse') return;
-      input.px = (e.clientX / window.innerWidth) * 2 - 1;
-      input.py = (e.clientY / window.innerHeight) * 2 - 1;
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = (e.clientY / window.innerHeight) * 2 - 1;
     };
     window.addEventListener('pointermove', onPointer, { passive: true });
 
-    let cancelled = false;
-    const wantsWebGL = () =>
-      !stacked.matches && !prefersReducedMotion() && !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-
+    let intro: gsap.core.Tween | null = null;
     const boot = async () => {
-      if (cancelled || studio || booting || !wantsWebGL()) return;
+      if (cancelled || view || booting) return;
+      if (!wantsWebGL()) return sync();
       booting = true;
       const tier: Tier = matchMedia(DESKTOP).matches && (navigator.hardwareConcurrency ?? 8) > 4 ? 'high' : 'balanced';
       try {
-        const [{ createStudio }, period] = await Promise.all([import('./studio'), framePeriod()]);
+        const { createThread } = await import('./thread');
         if (cancelled) return;
-        if (import.meta.env.DEV) console.info(`Studio: display frame period ${period.toFixed(1)} ms`);
-        const created = await createStudio(canvas, input, tier, period);
+        const created = await createThread(canvas, tier, measure());
         if (cancelled) return created.dispose();
-        studio = created;
-        if (import.meta.env.DEV) Object.assign(window, { __studio: studio, __stage: input });
-        stage.classList.add('is-live');
-        performance.mark('studio:live'); // boot time, readable in DevTools' timings
+        view = created;
+        failed = false;
+        if (import.meta.env.DEV) Object.assign(window, { __thread: view, __threadState: state });
         sync();
+        // Rendered on GSAP's ticker after Lenis has moved the page (Lenis takes the ticker's first slot), so the line
+        // and the text it threads through are always drawn for the same scroll position.
+        gsap.ticker.add(tick);
+        performance.mark('thread:live');
+        // The first time, the tip draws the hero coil in from its free end down to where it becomes the page's line.
+        intro ??= gsap.to(state, { intro: 1, duration: 3.4, ease: 'power2.inOut', delay: 0.15 });
       } catch (error) {
-        // No WebGL, a blocked context or a failed chunk: the poster simply stays.
-        if (import.meta.env.DEV) console.warn('Studio unavailable, keeping the still render.', error);
+        failed = true;
+        sync();
+        if (import.meta.env.DEV) console.warn('Thread unavailable, keeping the 2D spine.', error);
       } finally {
         booting = false;
       }
     };
 
-    // Rotating a tablet moves between the stacked layout (stills in the flow) and the stage.
+    // Rotating a tablet moves between the stacked layout (2D spine) and the live thread.
     const onStacked = () => {
       sync();
       if (!stacked.matches) void boot();
     };
     stacked.addEventListener('change', onStacked);
 
-    // A GPU reset drops the live layer back to the poster, and the studio is rebuilt once the context returns.
+    // A GPU reset drops back to the 2D spine; the thread is rebuilt once the context returns.
     const onLost = (e: Event) => {
       e.preventDefault();
-      stage.classList.remove('is-live');
-      studio?.dispose();
-      studio = null;
+      gsap.ticker.remove(tick);
+      view?.dispose();
+      view = null;
+      failed = true;
+      sync();
     };
-    const onRestored = () => void boot();
+    const onRestored = () => {
+      failed = false;
+      void boot();
+    };
     canvas.addEventListener('webglcontextlost', onLost);
     canvas.addEventListener('webglcontextrestored', onRestored);
 
+    sync();
     let idle = 0;
     const start = () => {
-      idle = typeof requestIdleCallback === 'function' ? requestIdleCallback(() => void boot(), { timeout: 1500 }) : window.setTimeout(() => void boot(), 300);
+      idle = typeof requestIdleCallback === 'function' ? requestIdleCallback(() => void boot(), { timeout: 600 }) : window.setTimeout(() => void boot(), 200);
     };
     if (document.readyState === 'complete') start();
     else window.addEventListener('load', start, { once: true });
@@ -239,25 +141,13 @@ export function Stage() {
       canvas.removeEventListener('webglcontextlost', onLost);
       canvas.removeEventListener('webglcontextrestored', onRestored);
       ScrollTrigger.removeEventListener('refresh', onRefresh);
-      triggers.forEach((t) => t.kill());
-      studio?.dispose();
-      studio = null;
-      stage.classList.remove('is-live');
+      gsap.ticker.remove(tick);
+      intro?.kill();
+      view?.dispose();
+      view = null;
+      root.classList.remove('thread-live');
     };
   }, []);
 
-  return (
-    <div className="stage" ref={ref} aria-hidden="true">
-      {/* The stage is hidden in stacked layouts; the blank source keeps those screens from fetching its stills. */}
-      <picture>
-        <source media={STACKED} srcSet={BLANK} />
-        <img className="stage__poster stage__poster--hero" src="/renders/hero-wide.webp" alt="" width={1920} height={1080} decoding="async" fetchPriority="high" />
-      </picture>
-      <picture>
-        <source media={STACKED} srcSet={BLANK} />
-        <img className="stage__poster stage__poster--contact" data-src="/renders/contact-wide.webp" alt="" width={1920} height={1080} decoding="async" />
-      </picture>
-      <canvas />
-    </div>
-  );
+  return <canvas className="stage" ref={ref} aria-hidden="true" />;
 }

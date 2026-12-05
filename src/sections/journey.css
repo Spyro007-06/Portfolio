@@ -1,120 +1,70 @@
-.journey {
-  --bg: var(--ink-2);
-  background: transparent; /* its ink is a .backdrop under the canvas, like the paper sheets */
-}
-
-.journey__core {
-  display: none;
-}
-
-@media (min-width: 1024px) {
-  .journey__core {
-    display: block;
-    grid-column: 1 / span 4;
-    grid-row: 1;
-    align-self: stretch;
-  }
-
-  .journey__intro,
-  .timeline {
-    grid-row: 1;
-  }
-}
-
-.journey__grid {
-  row-gap: 64px;
-}
-
 .journey__intro {
-  grid-column: 1 / span 4;
-  align-self: start;
-  position: sticky;
-  top: calc(var(--nav-h) + 32px);
+  row-gap: 28px;
+  align-items: end;
+  margin-bottom: clamp(72px, 10vw, 144px);
 }
 
 .journey__title {
-  font-size: var(--step-4);
-  letter-spacing: -0.045em;
-  margin-bottom: 28px;
+  grid-column: 1 / span 7;
+  font-size: var(--step-5);
+  letter-spacing: -0.05em;
 }
 
 .journey__title em {
   letter-spacing: -0.02em;
 }
 
-/* An oversized year, outlined, that changes with the entry being read. */
-.journey__mark {
-  margin-top: clamp(40px, 6vh, 72px);
-  overflow: hidden;
-  font-family: var(--font-display);
-  font-size: clamp(4rem, 9vw, 9rem);
-  font-weight: 500;
-  letter-spacing: -0.06em;
-  line-height: 0.9;
-  color: transparent;
-  -webkit-text-stroke: 1px var(--rule-strong);
+.journey__intro .body {
+  grid-column: 9 / span 4;
 }
 
-.journey__mark-value {
-  display: inline-block;
-}
-
-.timeline {
-  position: relative;
-  grid-column: 6 / span 7;
-  padding-left: clamp(28px, 3vw, 48px);
-}
-
-.timeline__spine {
-  position: absolute;
-  left: 0;
-  top: 10px;
-  bottom: 10px;
-  width: 1px;
-  background: var(--rule);
-}
-
-.timeline__progress {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(var(--coral), var(--peri));
-  transform-origin: 50% 0;
-}
-
+/* One row per milestone: its bead on the spine, its year large beside it, the story to the right. */
 .entry {
   position: relative;
-  padding: 0 0 clamp(56px, 8vw, 104px);
+  align-items: start;
+  row-gap: 16px;
+  padding-block: clamp(36px, 5vw, 64px);
+  border-top: 1px solid var(--rule);
 }
 
-.entry:last-child {
-  padding-bottom: 0;
+.entry > .node {
+  top: calc(clamp(36px, 5vw, 64px) + 0.5 * clamp(2.5rem, 1.7rem + 3.5vw, 5.25rem) * 0.85);
 }
 
-.entry::before {
-  content: '';
-  position: absolute;
-  left: calc(-1 * clamp(28px, 3vw, 48px) - 4.5px);
-  top: 6px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--bg);
-  box-shadow: inset 0 0 0 1.5px var(--coral);
+.entry__mark {
+  grid-column: 1 / span 3;
+  font-family: var(--font-display);
+  font-size: var(--step-4);
+  font-weight: 500;
+  letter-spacing: -0.06em;
+  line-height: 0.85;
+  color: transparent;
+  -webkit-text-stroke: 1px var(--rule-strong);
+  transition:
+    color var(--dur-3) var(--ease-out),
+    -webkit-text-stroke-color var(--dur-3) var(--ease-out);
 }
 
-/* The current role is set on its own panel, its node filled in. */
-.entry--featured {
-  --pad: clamp(22px, 3vw, 40px);
-  padding: var(--pad);
-  margin-bottom: clamp(56px, 8vw, 104px);
+/* The year fills in when the thread reaches its bead. */
+.entry:has(> .node.is-lit) .entry__mark {
+  color: var(--fg);
+  -webkit-text-stroke-color: transparent;
+}
+
+.entry--featured:has(> .node.is-lit) .entry__mark {
+  color: var(--accent);
+}
+
+.entry__body {
+  grid-column: 4 / span 8;
+}
+
+/* The current role is set on its own panel. */
+.entry--featured .entry__body {
+  padding: clamp(22px, 3vw, 40px);
   border: 1px solid var(--rule-strong);
   border-radius: 6px;
-}
-
-.entry--featured::before {
-  top: calc(var(--pad) + 5px);
-  left: calc(-1 * clamp(28px, 3vw, 48px) - 5.5px);
-  background: var(--coral);
+  background: rgb(16 17 20 / 0.6);
 }
 
 .entry__now {
@@ -182,17 +132,25 @@
   letter-spacing: -0.02em;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .entry__mark {
+    color: var(--fg);
+    -webkit-text-stroke-color: transparent;
+  }
+}
+
 @media (max-width: 1023.98px) {
-  .journey__intro {
-    position: static;
+  .journey__title,
+  .journey__intro .body {
     grid-column: 1 / -1;
   }
 
-  .journey__mark {
-    display: none;
+  .entry__mark,
+  .entry__body {
+    grid-column: 1 / -1;
   }
 
-  .timeline {
-    grid-column: 1 / -1;
+  .entry > .node {
+    top: calc(clamp(36px, 5vw, 64px) + 0.42 * clamp(2.5rem, 1.7rem + 3.5vw, 5.25rem));
   }
 }

@@ -726,3 +726,47 @@ The 1920, 1280 and 1024 rows were taken before the last glide and hero adjustmen
 - **The hero handover** shifts slightly between poster and live frame at 1024, 1280 and 1440 wide and above 1760 px, since the slot now stops at the content column.
 - **Frame pacing.** The extra passes cost 5–7% of delivered frames in headless Chrome at its ~6.9 ms pace, with p50 and p95 unchanged. This was not measured on a 60 Hz display or on real tablet hardware.
 - **The motion is desktop-only.** Phones and tablets in stacked layouts keep the stills, as before.
+
+# The Thread
+
+Asked for: a complete redesign of the layouts, scroll animation, effects and 3D model, with one continuous flow through the whole site, like a spine or a timeline. Chosen with the user: **The Thread**, on **one continuous dark** page. This supersedes the Living Core, the studio sets and the light sheets (§4, §10–§29 describe the old version).
+
+## 30. What changed (2026-12-05)
+
+- **One filament, the length of the page.** A single 3D thread runs from the hero to the footer and is drawn by scroll. It is the only WebGL object; the studio, the sculpture, the rooms and the render stills are deleted (`studio.ts`, `core.ts`, `choreography.ts`, `Render.tsx`, `public/renders/`).
+- **It takes a form at each chapter**, read from `[data-thread]` nodes in the DOM, in reading order:
+  - **Hero:** a conical coil (5.5 turns) that spins slowly about its axis and narrows into the line. A 3.4 s intro draws it on load.
+  - **About:** one loop round each principle's number.
+  - **Work:** one loop at each project's head.
+  - **Expertise:** the line splits into a three-strand braid beside the skills and closes again below them.
+  - **Journey:** a bead at each year. The bead lights, and the year fills in, as the thread reaches it.
+  - **Contact:** a trefoil knot beside the email, finished when the reading line reaches its middle.
+  - **Between chapters** it leaves the lane and swings out across the page in a lifted arc (`Swing`), then returns to the next chapter's dot.
+- **How it is drawn.** World units are CSS px and the camera is locked to the page, so a node on the page plane stays exactly on its DOM box at any scroll position. A reading line at 60% of the viewport sets how much is drawn. Each form maps its own height to its own length, so a coil or knot draws steadily instead of all at once. The drawn end has a hot coral tip with a glow and a point light. Periwinkle pulses run back along the drawn line.
+- **Geometry** (`src/stage/path.ts`, no three.js) is pure: centripetal Catmull–Rom through the node control points, sampled at most 6 px apart, with vertical leads round lane nodes so the line runs straight down the lane between them. The renderer (`src/stage/thread.ts`) builds a tube with parallel-transport frames and per-sample radius. It cuts the tube at the head in the shader.
+- **Layouts.** Every section is dark. Each chapter is set off a left lane (`--lane`) with a numbered chapter head (`01`–`05`) whose dot the thread passes through. About, Work and Journey are rebuilt as rows hung on that lane: principles as rows, projects as alternating station heads with plate and story, Journey as a year column.
+- **Fallback.** Phones and portrait tablets (stacked), reduced motion, Save-Data, no WebGL and a lost context all get the same 2D version: a CSS rail down the lane, filled by scroll, with chapter dots, and SVG drawings of the coil and the knot that draw in with `animation-timeline: view()`. An inline script in `index.html` decides before first paint, so the page does not swap layouts after boot.
+
+## 31. Verification (measured 2026-12-05)
+
+- **Tests:** 7 pass (`src/stage/path.test.ts`):
+  - every bead lies on the thread;
+  - the drawn length never shrinks and covers the whole thread at the end;
+  - the knot draws steadily and is finished a little past its middle;
+  - the intro ends at the narrow end of the hero coil;
+  - between beads the line stays within 2 px of the lane;
+  - the braid strands part from and rejoin the main line.
+  
+  `tsc -b` and oxlint are clean.
+- **Bundles (gzip):** main 150.1 kB (was 154.7); thread chunk, with three.js, 126.3 kB (studio chunk was 147.0); CSS 8.4 kB (8.75). Prerendered HTML: 152.8 KiB. The six render stills are no longer downloaded.
+- **In the browser** (dev build, in-app browser):
+  - **1440×900 and 1246×728:** coil and intro, the swings into Work and into Contact, the loops, braid, beads and knot were all checked by eye. The knot is complete and fully on screen above the end of the page, and the email sits on one line.
+  - **382×728:** the 2D rail, chapter dots and the SVG coil and knot.
+  - No console errors from the current code.
+
+## 32. Known limitations
+
+- **Performance was not measured.** No frame timing, LCP or heap comparison was run against the Living Core build, and nothing was tried on real phones or tablets.
+- **Reduced motion and `--disable-3d-apis`** were not checked in a browser this round. They take the same code path as phones (the inline script never adds `thread-3d`).
+- **Tablet landscape** (stacked off, 1024–1180 px wide) was not checked by eye.
+- **The thread material** is one bright metal. On a long straight run it can read as a plain white line.

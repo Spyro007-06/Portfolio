@@ -1,31 +1,27 @@
 .contact {
-  min-height: 100vh;
-  min-height: 100svh;
   padding-bottom: clamp(64px, 10vh, 120px);
 }
 
-/* Contrast for the copy on the right, whatever the studio light is doing behind it. */
-.contact::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(270deg, rgb(16 17 20 / 0.82) 0%, rgb(16 17 20 / 0.55) 42%, rgb(16 17 20 / 0) 70%);
-  pointer-events: none;
-}
-
-.contact .wrap {
-  position: relative;
+.contact__grid {
+  row-gap: 40px;
 }
 
 .contact__main {
-  grid-column: 6 / span 7;
+  grid-column: 1 / span 7;
   grid-row: 1;
 }
 
-.contact__core {
-  grid-column: 1 / span 5;
+.contact__knot {
+  grid-column: 8 / span 5;
   grid-row: 1;
-  align-self: stretch;
+  align-self: center;
+  aspect-ratio: 1;
+}
+
+/* The thread swings out right of the heading, then down into the knot. */
+.contact .chapter > .node--swoop {
+  left: 64%;
+  top: calc(100% + clamp(24px, 3.5vw, 52px));
 }
 
 .contact__title {
@@ -64,7 +60,8 @@
   gap: 0.35em;
   min-width: 0;
   font-family: var(--font-display);
-  font-size: clamp(1.35rem, 0.6rem + 3vw, 3.25rem);
+  /* One line beside the knot: sized to the column, breaking only where a phone is too narrow for it. */
+  font-size: clamp(1.25rem, 0.4rem + 2.7vw, 2.75rem);
   font-weight: 500;
   letter-spacing: -0.035em;
   line-height: 1.1;
@@ -198,13 +195,7 @@
   gap: 10px;
 }
 
-.contact__render {
-  display: none;
-}
-
 .footer {
-  position: relative;
-  background: var(--bg);
   color: var(--fg-2);
   font-size: var(--step--1);
 }
@@ -226,43 +217,30 @@
   color: var(--fg);
 }
 
-/* Phones and portrait tablets stack, like the hero. */
-@media (max-width: 767.98px), (max-aspect-ratio: 23/20) {
-  .contact__main {
+/* Phones and portrait tablets stack: the knot drawn in 2D, then the invitation. */
+@media (max-width: 1023.98px), (max-aspect-ratio: 23/20) {
+  .contact__main,
+  .contact__knot {
     grid-column: 1 / -1;
     grid-row: auto;
   }
 
-  .contact {
-    min-height: 0;
-    background: var(--ink);
-  }
-
-  .contact::before {
-    display: none;
-  }
-
-  .contact__render {
-    display: block;
-    grid-column: 1 / -1;
-    max-width: none;
-    margin: 0 calc(-1 * var(--margin)) 24px;
-  }
-
-  .contact__render img {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 1;
-    object-fit: cover;
-    /* The studio light falls off into the page instead of ending at a hard edge. */
-    mask-image: radial-gradient(closest-side, #000 62%, transparent);
+  .contact__knot {
+    width: min(100%, 420px);
+    justify-self: center;
   }
 }
 
-/* Portrait tablets: a centred still rather than a full-bleed one. */
-@media (min-width: 768px) and (max-aspect-ratio: 23/20) {
-  .contact__render {
-    width: min(100%, 640px);
-    margin-inline: auto;
+/* Landscape tablets keep the live knot beside the copy, a little smaller. */
+@media (min-width: 768px) and (max-width: 1023.98px) and (min-aspect-ratio: 23/20) {
+  .contact__main {
+    grid-column: 1 / span 7;
+    grid-row: 1;
+  }
+
+  .contact__knot {
+    grid-column: 8 / span 5;
+    grid-row: 1;
+    width: 100%;
   }
 }

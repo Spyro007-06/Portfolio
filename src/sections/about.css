@@ -1,18 +1,8 @@
-.about__top {
-  position: relative;
-}
-
-/* The open paper right of the statement. */
-.about__core {
-  position: absolute;
-  inset: 0 0 0 50%; /* Stage.tsx narrows it to the right of the statement's words */
-}
-
 .about__statement {
   font-size: var(--step-5);
   letter-spacing: -0.045em;
   line-height: 0.95;
-  max-width: 14ch;
+  max-width: 13ch;
 }
 
 .about__statement em {
@@ -20,20 +10,13 @@
   letter-spacing: -0.02em;
 }
 
-/* The prism's spectrum, reduced to a single printed hairline. */
-.spectrum-rule {
-  height: 2px;
-  margin: clamp(40px, 6vw, 80px) 0;
-  background: linear-gradient(90deg, var(--coral-ink), var(--coral) 30%, #e8c9a0 52%, var(--peri) 74%, var(--peri-ink));
-  transform-origin: 0 50%;
-}
-
 .about__intro {
   row-gap: 40px;
+  margin-top: clamp(56px, 8vw, 120px);
 }
 
 .about__lead-col {
-  grid-column: 1 / span 6;
+  grid-column: 1 / span 7;
 }
 
 .about__lead {
@@ -46,55 +29,59 @@
 }
 
 .about__body {
-  grid-column: 8 / span 5;
+  grid-column: 9 / span 4;
   padding-top: 38px;
 }
 
 .about__principles {
-  margin-top: clamp(80px, 11vw, 160px);
+  margin-top: clamp(96px, 12vw, 176px);
 }
 
 .about__principles > .label {
   display: block;
-  margin-bottom: 22px;
+  margin-bottom: 8px;
 }
 
-.about__principles ol {
-  row-gap: 40px;
-}
-
+/* One row per principle, its number on the spine's side and the stitch round it in the lane. */
 .principle {
-  grid-column: span 3;
-  padding: 26px 0 0;
-  border-top: 1px solid var(--rule-strong);
+  position: relative;
+  align-items: baseline;
+  row-gap: 8px;
+  padding: clamp(28px, 3.4vw, 48px) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.principle > .node {
+  --loop: clamp(44px, 4.6vw, 72px);
+  top: 50%;
 }
 
 .principle__n {
-  display: block;
+  grid-column: 1 / span 1;
   font-family: var(--font-serif);
   font-style: italic;
   font-size: var(--step-3);
   line-height: 1;
   color: var(--accent);
-  margin-bottom: 28px;
 }
 
 .principle__title {
+  grid-column: 2 / span 5;
   font-family: var(--font-display);
-  font-size: var(--step-1);
+  font-size: var(--step-2);
   font-weight: 500;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-  margin-bottom: 10px;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
 }
 
 .principle__text {
+  grid-column: 8 / span 5;
   color: var(--fg-2);
-  max-width: 30ch;
+  max-width: 36ch;
 }
 
 .about__interests {
-  margin-top: clamp(80px, 11vw, 160px);
+  margin-top: clamp(96px, 12vw, 176px);
   row-gap: 56px;
 }
 
@@ -148,17 +135,15 @@
     padding-top: 0;
   }
 
-  .principle {
-    grid-column: span 6;
-  }
-}
-
-@media (max-width: 599.98px) {
-  .principle {
-    grid-column: 1 / -1;
-  }
-
   .principle__n {
-    margin-bottom: 16px;
+    grid-column: 1 / span 2;
+  }
+
+  .principle__title {
+    grid-column: 3 / -1;
+  }
+
+  .principle__text {
+    grid-column: 3 / -1;
   }
 }

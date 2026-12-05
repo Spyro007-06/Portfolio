@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { contact, person } from '../content';
 import { Icon } from '../components/Icon';
-import { Render } from '../components/Render';
+import { KnotArt } from '../components/Thread';
 import { MOTION, gsap, revealLines, revealUp, useGSAP } from '../lib/motion';
 import './contact.css';
 
@@ -47,21 +47,24 @@ export function Contact() {
   );
 
   return (
-    <section id="contact" className="section section--stage contact" data-theme="dark" aria-labelledby="contact-title" ref={ref}>
-      <div className="wrap">
-        <header className="section-head">
-          <span className="label">
-            <span className="label__n">05</span> {contact.label}
+    <section id="contact" className="section spined contact" data-theme="dark" aria-labelledby="contact-title" ref={ref}>
+      <div className="wrap spine">
+        <header className="chapter">
+          <span className="node" data-thread="pass" aria-hidden="true" />
+          <span className="chapter__n" aria-hidden="true">
+            05
           </span>
-          <span className="label">
-            Local time {time ? `${time} IST` : 'IST'}
-          </span>
+          <span className="label">{contact.label}</span>
+          <span className="label chapter__aside">Local time {time ? `${time} IST` : 'IST'}</span>
+          {/* Under the head's rule the thread swings out of the lane toward the knot. */}
+          <span className="node node--swoop" data-thread="pass" data-z="120" aria-hidden="true" />
         </header>
 
         <div className="grid contact__grid">
-          <Render name="contact" className="contact__render" />
-          {/* Completion: the resolved sculpture, left of the invitation. */}
-          <div className="core-slot contact__core" data-core="5" data-core-fit="0.8" aria-hidden="true" />
+          {/* Where the thread ends: tied off in a knot beside the invitation. */}
+          <div className="contact__knot" data-thread="knot" aria-hidden="true">
+            <KnotArt className="contact__art" />
+          </div>
           <div className="contact__main">
             <h2 id="contact-title" className="display contact__title">
               {contact.heading.map((l) => (

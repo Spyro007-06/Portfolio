@@ -1,36 +1,29 @@
 import { useRef, type CSSProperties } from 'react';
 import { hero, person } from '../content';
 import { Icon } from '../components/Icon';
+import { CoilArt } from '../components/Thread';
 import { DESKTOP, MOTION, gsap, useGSAP } from '../lib/motion';
-import { Render } from '../components/Render';
 import './hero.css';
 
 export function Hero() {
   const ref = useRef<HTMLElement>(null);
 
-  // The hero is visible on first paint (its entrance is CSS). Scroll only eases it away as the About sheet arrives, on
-  // the same progress the studio camera reads (top top → bottom top), so copy and camera move as one: the cue and the
-  // facts clear first, before the orbit brings the dial under them; the copy drifts slower than the page and dims.
+  // The hero is visible on first paint (its entrance is CSS). As the reader leaves it, the copy drifts up a little slower
+  // than the page and dims, the facts clear first, and the coil stays where it is: it is the start of the thread.
   useGSAP(
     () => {
       gsap.matchMedia().add(`${MOTION} and ${DESKTOP}`, () => {
         gsap
           .timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: ref.current, start: 'top top', end: 'bottom top', scrub: true } })
-          .to('.hero__inner', { yPercent: 16, duration: 1 }, 0)
-          .to('.hero__copy', { autoAlpha: 0.2, duration: 1 }, 0)
-          .to('.hero__title', { yPercent: -6, duration: 1 }, 0)
-          .to('.hero__facts', { autoAlpha: 0, y: 24, duration: 0.18 }, 0)
-          .to('.hero__cue', { autoAlpha: 0, duration: 0.08 }, 0)
-          .fromTo('.hero__cue-fill', { scaleY: 0 }, { scaleY: 1, duration: 0.08 }, 0);
+          .to('.hero__copy', { yPercent: 14, autoAlpha: 0.25, duration: 1 }, 0)
+          .to('.hero__facts, .hero__cue', { autoAlpha: 0, y: 24, duration: 0.25 }, 0);
       });
     },
     { scope: ref },
   );
 
   return (
-    <section id="top" className="section section--stage hero" data-theme="dark" aria-labelledby="hero-title" ref={ref}>
-      {/* Formation: the Living Core's place, right of the headline's words (outside .hero__inner, which scroll moves). */}
-      <div className="core-slot hero__core" data-core="0" data-core-fit="0.92" data-core-beside=".hero__copy" aria-hidden="true" />
+    <section id="top" className="section hero" data-theme="dark" aria-labelledby="hero-title" ref={ref}>
       <div className="wrap hero__inner">
         <div className="hero__copy">
           <p className="serif hero__hello">{hero.hello}</p>
@@ -61,15 +54,15 @@ export function Hero() {
           </div>
         </div>
 
-        <Render name="hero" className="hero__render" />
-
-        {/* Desktop only: a hairline in the right margin that fills as the hero starts to move, then clears. */}
-        <div className="hero__cue" aria-hidden="true">
-          <span className="label">Scroll</span>
-          <span className="hero__cue-track">
-            <span className="hero__cue-fill" />
-          </span>
+        {/* The thread's first form: a coil that funnels down into the single line the rest of the page hangs on. */}
+        <div className="hero__coil" data-thread="coil" aria-hidden="true">
+          <CoilArt className="hero__art" />
         </div>
+
+        <p className="hero__cue" aria-hidden="true">
+          <span className="hero__cue-line" />
+          <span className="label">Follow the thread</span>
+        </p>
 
         <dl className="hero__facts">
           {hero.facts.map((f) => (
