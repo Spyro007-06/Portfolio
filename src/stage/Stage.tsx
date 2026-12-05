@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { DESKTOP, FINE_POINTER, STACKED, ScrollTrigger, prefersReducedMotion } from '../lib/motion';
-import { CHAPTER } from './choreography';
-import type { StageInput, Studio, Tier } from './studio';
+import { DESKTOP, FINE_POINTER, STACKED, ScrollTrigger, gsap, prefersReducedMotion } from '../lib/motion';
+import { CHAPTER, type Slot } from './choreography';
+import type { Paper, StageInput, Studio, Tier } from './studio';
 
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
@@ -19,10 +19,63 @@ const framePeriod = () =>
     requestAnimationFrame(tick);
   });
 
+/** The sculpture's negative space in one section, measured off the page. See `Slot` in choreography.ts. */
+/** The right edge of the glyphs in `el`: a block's own box spans the column, however short its lines. */
+function inkRight(el: HTMLElement) {
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  let right = 0;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    range.selectNodeContents(node);
+    for (const rect of range.getClientRects()) right = Math.max(right, rect.right);
+  }
+  return right;
+}
+
+function measureSlot(el: HTMLElement, vh: number): Slot | null {
+  const r = el.getBoundingClientRect();
+  if (!r.width || !r.height) return null; // not laid out at this breakpoint
+  const d = el.dataset;
+  // `data-core-beside`: the space starts right of that sibling's words, wherever this width wraps them.
+  const beside = d.coreBeside ? el.parentElement?.querySelector<HTMLElement>(d.coreBeside) : null;
+  const left = beside ? Math.max(r.left, inkRight(beside) + 48) : r.left;
+  const width = r.right - left;
+  if (width < 120) return null;
+  let top = r.top + window.scrollY;
+  const bottom = r.bottom + window.scrollY;
+  // `data-core-after`: the space starts below that sibling. Beside a sticky column (Journey) the sculpture also keeps
+  // to the part of the screen below where that column sticks.
+  let above = 0;
+  const after = d.coreAfter ? el.parentElement?.querySelector<HTMLElement>(d.coreAfter) : null;
+  if (after) {
+    const gap = 32;
+    const style = getComputedStyle(after);
+    if (style.position === 'sticky') {
+      // Where it is stuck depends on the scroll; unstuck it starts level with the slot, at the top of their grid row.
+      top += after.offsetHeight + gap;
+      above = (parseFloat(style.top) || 0) + after.offsetHeight + gap;
+    } else top = after.getBoundingClientRect().bottom + window.scrollY + gap;
+  }
+  const size = Number(d.coreFit ?? 0.86) * Math.min(width, bottom - top, vh - above);
+  // Too little room (a short screen under a tall sticky column): no slot, and the sculpture stays receded here.
+  if (size < 140) return null;
+  return {
+    top,
+    bottom,
+    x: left + width * Number(d.coreX ?? 0.5),
+    rest: above + (vh - above) * Number(d.coreY ?? 0.5),
+    size,
+    ceiling: above || -Infinity,
+    stage: Number(d.core),
+    variant: Number(d.coreVariant ?? 0),
+  };
+}
+
 /**
- * The fixed layer behind the hero, Selected Work and contact sections. It always shows a still render (the poster); on screens
- * that can afford it, the live studio is imported after load and fades in over it. Phones, reduced motion,
- * Save-Data and WebGL failures all keep the poster, and every word on the page stays HTML either way.
+ * The fixed layer of the page's 3D. It always shows a still render (the poster) behind the hero and Contact; on
+ * screens that can afford it, the live studio is imported after load and fades in over it, and the Living Core then
+ * travels the whole page. Phones, reduced motion, Save-Data and WebGL failures all keep the stills, and every word on
+ * the page stays HTML either way.
  */
 export function Stage() {
   const ref = useRef<HTMLDivElement>(null);
@@ -38,18 +91,21 @@ export function Stage() {
     const contact = byId('contact');
     const contactPoster = stage.querySelector<HTMLImageElement>('.stage__poster--contact')!;
     const plates = Array.from(work.querySelectorAll<HTMLElement>('.project__plate'));
+    const slots = Array.from(document.querySelectorAll<HTMLElement>('[data-core]'));
+    const papers = Array.from(document.querySelectorAll<HTMLElement>('[data-paper]'));
 
-    const input: StageInput = { chapter: CHAPTER.hero, hero: 0, work: 0, contact: 0, px: 0, py: 0, exhibits: [] };
+    const input: StageInput = { chapter: CHAPTER.hero, hero: 0, work: 0, contact: 0, px: 0, py: 0, exhibits: [], slots: [], papers: [] };
     let studio: Studio | null = null;
     let booting = false;
-    const on = { hero: true, work: false, contact: false };
     const stacked = matchMedia(STACKED);
+    // The sculpture is on every screen of the page, so the studio runs whenever the page is visible (it pauses itself
+    // in a background tab) and the layout is not stacked.
     const sync = () => {
       stage.classList.toggle('is-contact', input.chapter === CHAPTER.finale);
-      studio?.setActive((on.hero || on.work || on.contact) && !stacked.matches);
+      studio?.setActive(!stacked.matches);
     };
 
-    // Chapter cuts sit at the middles of About and Journey, where an opaque section fills the screen.
+    // Set cuts sit at the middles of About and Journey, where paper covers the screen.
     const marks = { aboutMid: 0, journeyMid: 0, workTop: 0 };
     const docTop = (el: Element) => el.getBoundingClientRect().top + window.scrollY;
     const measure = () => {
@@ -71,6 +127,19 @@ export function Stage() {
           h: plate.offsetHeight / vh,
         };
       });
+      input.slots = slots.map((el) => measureSlot(el, vh)).filter((s): s is Slot => s !== null).sort((a, b) => a.top - b.top);
+      // Paper boxes from their sections (the paper itself is scaled by GSAP; the live scale is read every frame).
+      input.papers = papers.map((el): Paper => {
+        const r = el.parentElement!.getBoundingClientRect();
+        return {
+          top: r.top + window.scrollY,
+          bottom: r.bottom + window.scrollY,
+          left: r.left,
+          right: r.right,
+          radius: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0,
+          scale: () => Number(gsap.getProperty(el, 'scaleX')) || 1,
+        };
+      });
     };
     const sample = (y: number) => {
       const chapter = y >= marks.journeyMid ? CHAPTER.finale : y >= marks.aboutMid ? CHAPTER.gallery : CHAPTER.hero;
@@ -87,14 +156,10 @@ export function Stage() {
     ScrollTrigger.addEventListener('refresh', onRefresh);
     onRefresh();
 
-    const toggle = (key: keyof typeof on) => (s: ScrollTrigger) => ((on[key] = s.isActive), sync());
     const triggers = [
       ScrollTrigger.create({ start: 0, end: 'max', onUpdate: (s) => sample(s.scroll()) }),
       ScrollTrigger.create({ trigger: hero, start: 'top top', end: 'bottom top', onUpdate: (s) => (input.hero = s.progress) }),
       ScrollTrigger.create({ trigger: contact, start: 'top bottom', end: 'bottom bottom', onUpdate: (s) => (input.contact = s.progress) }),
-      ScrollTrigger.create({ trigger: hero, start: 'top bottom', end: 'bottom top', onToggle: toggle('hero') }),
-      ScrollTrigger.create({ trigger: work, start: 'top bottom', end: 'bottom top', onToggle: toggle('work') }),
-      ScrollTrigger.create({ trigger: contact, start: 'top bottom', end: 'bottom top', onToggle: toggle('contact') }),
       // The contact still is only fetched once someone is heading that way: two screens before it arrives.
       ScrollTrigger.create({
         trigger: contact,
@@ -127,7 +192,7 @@ export function Stage() {
         const created = await createStudio(canvas, input, tier, period);
         if (cancelled) return created.dispose();
         studio = created;
-        if (import.meta.env.DEV) Object.assign(window, { __studio: studio });
+        if (import.meta.env.DEV) Object.assign(window, { __studio: studio, __stage: input });
         stage.classList.add('is-live');
         performance.mark('studio:live'); // boot time, readable in DevTools' timings
         sync();

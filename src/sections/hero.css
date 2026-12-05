@@ -34,7 +34,8 @@
 }
 
 .hero__title {
-  font-size: clamp(2.6rem, 0.6rem + 6.8vw, 8.5rem);
+  /* Width sets the size; on short landscape screens (1280×720) height caps it, so the facts stay above the fold. */
+  font-size: min(clamp(2.6rem, 0.6rem + 6.8vw, 8.5rem), 12svh);
   letter-spacing: -0.048em;
   line-height: 0.93;
   text-wrap: initial;
@@ -42,6 +43,10 @@
 
 .hero__line {
   display: block;
+  /* Exactly one line box, whatever the font's metrics: the fallback font's lines run ~2px taller, so without this the
+     headline (and the centred copy around it) would shift when the web fonts swap in. No line ever wraps. */
+  box-sizing: content-box;
+  height: 1lh;
   overflow: hidden;
   padding: 0 0.08em 0.07em 0;
   margin-bottom: -0.07em;
@@ -56,7 +61,8 @@
 }
 
 .hero__lead {
-  max-width: 38ch;
+  /* In em, not ch: a ch width changes when the web font swaps in, and the lead would re-wrap and shift the hero. */
+  max-width: 28.5em;
   margin-top: clamp(24px, 4vh, 40px);
   color: var(--fg-2);
 }
@@ -97,6 +103,60 @@
   display: none;
 }
 
+/* Right of the copy, between the navigation and the facts, and inside the column's edge: past it, on wide screens,
+   hangs the scroll cue. */
+.hero__core {
+  position: absolute;
+  top: var(--nav-h);
+  bottom: 104px;
+  left: 57%;
+  right: max(var(--margin), (100% - var(--max)) / 2);
+}
+
+.hero__cue {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--margin) / -2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  translate: 50% -50%;
+}
+
+.hero__cue .label {
+  writing-mode: vertical-rl;
+  color: var(--fg-2);
+}
+
+.hero__cue-track {
+  position: relative;
+  width: 1px;
+  height: 72px;
+  overflow: hidden;
+  background: var(--rule);
+}
+
+/* The drop that runs down the track while the page is at rest; the fill is the hero's scroll progress. */
+.hero__cue-track::after,
+.hero__cue-fill {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--fg);
+  transform-origin: top;
+}
+
+.hero__cue-fill {
+  transform: scaleY(0);
+}
+
+.hero__cue-track::after {
+  height: 40%;
+  opacity: 0.7;
+  transform: translateY(-100%);
+}
+
 /* First paint is the finished composition; on capable screens it settles in over under a second. */
 @media (prefers-reduced-motion: no-preference) {
   .hero__line > span {
@@ -104,10 +164,12 @@
     animation-delay: calc(var(--i) * 85ms + 80ms);
   }
 
+  /* The facts and the cue fade in through their children: scroll animates the containers themselves. */
   .hero__hello,
   .hero__lead,
   .hero__actions,
-  .hero__facts {
+  .hero__facts > div,
+  .hero__cue > * {
     animation: hero-fade 1s var(--ease-out) both;
   }
 
@@ -119,8 +181,26 @@
     animation-delay: 0.48s;
   }
 
-  .hero__facts {
+  .hero__facts > div {
     animation-delay: 0.6s;
+  }
+
+  .hero__cue > * {
+    animation-delay: 1s;
+  }
+
+  .hero__cue-track::after {
+    animation: hero-cue 2.4s var(--ease-out) 2s infinite;
+  }
+}
+
+@keyframes hero-cue {
+  from {
+    transform: translateY(-100%);
+  }
+  60%,
+  to {
+    transform: translateY(250%);
   }
 }
 
@@ -141,6 +221,26 @@
   .hero__facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .hero__cue {
+    display: none;
+  }
+}
+
+/* Short landscape screens (1280×720 laptops): a tighter vertical rhythm, so the facts stay above the fold. */
+@media (min-aspect-ratio: 23/20) and (max-height: 780px) {
+  .hero {
+    padding-top: calc(var(--nav-h) + 16px);
+  }
+
+  .hero__inner {
+    gap: 24px;
+  }
+
+  .hero__lead,
+  .hero__actions {
+    margin-top: 20px;
+  }
 }
 
 /* Phones and portrait tablets stack: no fixed stage, the still render sits between the copy and the facts. */
@@ -150,7 +250,8 @@
     background: var(--ink);
   }
 
-  .hero::before {
+  .hero::before,
+  .hero__cue {
     display: none;
   }
 

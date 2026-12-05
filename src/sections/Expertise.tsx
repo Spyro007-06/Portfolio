@@ -25,7 +25,7 @@ export function Expertise() {
 
   return (
     <section id="expertise" className="section section--sheet expertise" data-theme="light" aria-labelledby="expertise-title" ref={ref}>
-      <div className="sheet-bg" aria-hidden="true" />
+      <div className="sheet-bg" data-paper aria-hidden="true" />
       <div className="wrap">
         <header className="section-head">
           <span className="label">
@@ -36,7 +36,14 @@ export function Expertise() {
           </span>
         </header>
 
+        {/* Complexity: a band of open paper where the sculpture comes fully apart before the list begins. */}
+        <div className="core-slot expertise__core" data-core="3" data-core-fit="0.66" aria-hidden="true">
+          <img className="core-slot__still" src="/renders/core-complexity.webp" width={720} height={720} alt="" loading="lazy" decoding="async" />
+        </div>
+
         <div className="grid expertise__grid">
+          {/* Still Complexity, turned another way: it keeps to the column under the sticky intro while the list is read. */}
+          <div className="core-slot expertise__follow" data-core="3" data-core-variant="2" data-core-after=".expertise__intro" aria-hidden="true" />
           <div className="expertise__intro">
             <h2 id="expertise-title" className="display expertise__title">
               {expertise.heading} <em className="serif accent-word">{expertise.accent}</em>

@@ -67,6 +67,7 @@ export function Journey() {
 
   return (
     <section id="journey" className="section journey" data-theme="dark" aria-labelledby="journey-title" ref={ref}>
+      <div className="backdrop" data-paper aria-hidden="true" />
       <div className="wrap">
         <header className="section-head">
           <span className="label">
@@ -76,6 +77,8 @@ export function Journey() {
         </header>
 
         <div className="grid journey__grid">
+          {/* Evolution: the sculpture keeps to the column under the sticky intro while the timeline is read. */}
+          <div className="core-slot journey__core" data-core="4" data-core-after=".journey__intro" aria-hidden="true" />
           <div className="journey__intro">
             <h2 id="journey-title" className="display journey__title">
               {journey.heading} <em className="serif accent-word">{journey.accent}</em>

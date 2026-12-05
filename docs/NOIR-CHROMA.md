@@ -412,3 +412,317 @@ A cold run with boot marks found where the time went:
 - **HH Goa 2026:** the repository's commits are by other accounts, so Tharun's part is not stated.
 - **AHAL AI:** there is no link. A public `AHAL-V2` repository exists, but its connection to AHAL AI is unverified.
 - **Certification:** the issuer is unknown. It reads "Verified certificate".
+
+# Phase 4 — the hero
+
+## 19. Phase 4 audit (2026-12-04)
+
+Hero only. Findings before any change, from the code and from real-GPU captures at 1440×900, 1920×1080, 1280×720,
+768×1024 and 375×812:
+
+- **The sculpture was strong, so it was kept.** It is a specific object (a stoneware dial with an engraved scale, a titanium yoke, a glass prism, coral knobs), not a generic primitive. Its weaknesses were in its finish and its base:
+  - The plinth sat straight on the floor. With no shadow line under it, the base read as a bowl.
+  - The two titanium finishes (roughness 0.32 and 0.14, the same warm tint) looked alike and turned bronze under the tungsten key. Nothing chrome, satin or dark stood beside them.
+  - Glass dispersion 4 spread a rainbow across the prism's faces.
+- **Light and environment.**
+  - The rim was cool and weak (70–150), so there was no orange rim and the object's back edge merged with the wall.
+  - The back-wall light slot ran the full height of the room, up behind the navigation.
+  - The front fill was a narrow strip behind the camera, so the yoke's shadow side went flat.
+  - Latent: since three r163, a material lit through `scene.environment` takes `scene.environmentIntensity` and ignores its own `envMapIntensity`. The floor's 0.4 and the glass's 1.35 have never applied.
+- **Camera.** Two key poses, eased in and out. The camera dollied in from 10.2 to 7.4 with 23° of orbit, slow at both ends, and stopped short of the object. It never showed the yoke end-on or moved past the object.
+- **Choreography.** One scrubbed tween moved and dimmed the whole hero block. There was no scroll cue, and the facts row stayed in place while the camera brought the dial under it.
+- **Layout.** The headline was sized by width only. At 1280×720 that left the facts row below the fold.
+- **Kept as they were, with no demonstrated reason to change:** asset loading (posters preloaded, the studio chunk lazy and wide-only), the still render on phones and portrait tablets, reduced motion, context-loss handling, disposal, adaptive resolution and the renderer settings. The line-mask headline reveal followed by the lead and the buttons was already in place and is unchanged.
+
+## 20. What Phase 4 changed
+
+- **Sculpture** (`instrument.ts`): the same object, refined.
+  - A turned graphite foot with a chamfered top edge and a recessed neck. The stoneware dial now floats over a dark shadow reveal.
+  - Five metals, told apart by roughness and tint rather than colour:
+    - mirror chrome (roughness 0.05) for the stem and the pins;
+    - satin (0.24) for the bearing and the end plates;
+    - brushed titanium (0.38, anisotropic, a cooler tint) for the yoke;
+    - coral anodizing for the knobs (unchanged);
+    - graphite (0.36, with lathe-mark roughness and a clear coat) for the foot.
+  - Glass roughness 0.035 → 0.02, and dispersion 4 → 1.3: a trace of spectrum at the edges.
+  - The baked occlusion moved up to the dial's new underside.
+- **Light and environment** (`studio.ts`, `choreography.ts`).
+  - The rim is amber (#ff8a52) in the hero and the cool daylight colour at night, through a new `amber` pose key. In the hero it sits 45° up behind the object with an 8-unit cutoff: it edges the yoke and the glass, and is spent before it reaches the floor in front of the copy.
+  - The soft fill is the front softbox in the environment, now wider (18) and brighter (2), on the camera's side.
+  - The light slot is lit from a floor recess and fades out by head height, both in the room and in the environment, so nothing bright runs up behind the navigation.
+  - No new lights, bloom or particles. The floor stays dark and neutral: an amber strip in the environment was tried and removed, because it tinted the floor brown.
+- **Camera** (`choreography.ts`).
+  - Opening: a lower three-quarter view (azimuth −0.62, polar 1.35), with the object right of the headline.
+  - Scroll: a quadratic Bézier through three poses (de Casteljau on `smoothstep` progress), so the camera never pauses at the middle. It orbits about 70° toward the rim and closes from 10.6 to 4.8. Under the rising About sheet it rises and travels on past the object toward the back wall. Meanwhile the turntable and the prism turn to show the yoke and the glass end-on, the key drops low, and the rim takes over.
+  - Two scratch poses, so resolving a pose still allocates nothing per frame.
+  - Pointer, fine pointer only: the existing camera lean, plus a few degrees of turntable yaw and a small shift of the key light. Nothing on touch or under reduced motion.
+- **Copy and choreography** (`Hero.tsx`, `hero.css`).
+  - One scrubbed timeline on the camera's own progress (`top top` → `bottom top`):
+    - the scroll cue fills and clears in the first 8 %;
+    - the facts fade out by 18 %, before the orbit brings the dial under them;
+    - the headline drifts up slightly while the block drifts down;
+    - the copy dims to 0.2.
+    - Everything reverses exactly.
+  - A desktop scroll cue in the right margin: a vertical label, and a hairline that fills with scroll progress. It is hidden on stacked layouts.
+  - The entrance animations of the facts and the cue moved to their children, so CSS and GSAP never animate the same element.
+  - The headline is sized by width and capped at 12 svh, and short landscape screens get a tighter rhythm, so the facts stay above the fold at 1280×720.
+  - The lead is 28.5 em wide (it was 38 ch). An em width does not change when the web font swaps in, so the line breaks do not either.
+  - Each headline line box is exactly one line high (`height: 1lh`, content-box so the mask's padding stays outside it). The fallback fonts made each line about 2 px taller, and the vertically centred copy moved when the web fonts arrived. Fallback and web fonts now give the same hero layout, to the pixel, at all 21 viewports checked (320×640 to 2560×1440). No headline line wraps at any of them.
+  - The buttons are the global `.btn` components and are unchanged.
+- **Posters.** `hero-wide`, `hero-square`, `contact-wide` and `contact-square.webp` were re-rendered from the new scene. Each is 4–9 % smaller.
+- **Tests.** Hero continuity now spans three poses, and a new test checks that the camera never stalls.
+
+## 21. Phase 4 verification (measured 2026-12-04)
+
+**Method.** The baseline is a production build of `c13128e` served from a separate worktree. Both builds were measured the same way as in section 17:
+
+- headless Chrome over CDP, with WebGL on the real GPU (*ANGLE, Intel Iris Xe, Direct3D11*);
+- desktop at 1440×900 and DPR 1.25; phone at 375×812, DPR 3, touch emulated;
+- a fresh profile for every cold load;
+- runs interleaved, before then after (phone runs in both orders).
+
+**Desktop: 3 interleaved pairs, ranges (median).**
+
+| Desktop | Before | After |
+|---|---|---|
+| Cold load: LCP | 1.35–1.44 s (1.41) | 1.30–1.66 s (1.38) |
+| Cold load: CLS | 0.0007–0.0011, nav text only | 0.0007–0.0009, nav text only |
+| Cold load: longest task | 554–755 ms | 573–709 ms |
+| Cold load: studio live | 4.60–4.69 s | 4.59–4.92 s |
+| Warm load: LCP / studio live | 284–300 ms / 1.79–1.85 s | 304–320 ms / 1.80–1.85 s |
+| Hero scroll, p95 | 16.9–17.0 ms | 16.9–17.2 ms |
+| Gallery, first / second pass, p95 | 33.3–33.4 / 16.9–17.0 ms | 33.3 / 16.9 ms |
+| Finale scroll, p95 | 16.8–33.4 ms | 17.1–33.2 ms |
+
+- **Frame cost.** Uncapped hero frames (vsync and the frame-rate limit off), median per frame:
+  - at rest: 4.2–4.8 ms after, against 5.1–5.7 ms before;
+  - scrolling: 6.6–7.4 ms after, against 6.8–9.4 ms before.
+  - The p95 of this bench swings by tens of ms between runs, so it is not compared.
+- **Bundles.** Raw and gzip -9:
+
+  | Bundle | Before | After |
+  |---|---|---|
+  | Studio chunk | 545.6 kB / 138.5 kB | 546.4 kB / 138.7 kB |
+  | Main script | 454.2 kB / 150.5 kB | 455.0 kB / 150.7 kB |
+  | CSS | 35.8 kB / 8.0 kB | 36.8 kB / 8.2 kB |
+
+- **Draw calls.** One mesh was added (the foot). Like the rest of the object, it is drawn in the main, contact-shadow and floor-reflection passes. There are no new lights, render passes or textures.
+- **First drafts were not shipped.** A first version measured a desktop CLS of 0.006–0.011, from the hero re-wrapping and re-centring when the web fonts swapped in. The em-width lead and the one-line headline boxes removed it; that is the build measured above.
+
+**Phone: 10 interleaved pairs (5 in each order).**
+
+- Cold-load LCP is the still render. Medians are 1.42 s before and 1.54 s after. The ranges overlap (1.27–1.57 s before, 1.32–1.80 s after), and the difference is not significant at this sample size.
+- Longest task: equal once the order is reversed (552–598 ms after against 570–579 ms before).
+- CLS:
+  - 0 in all 10 runs before; 0 in 7 runs after, and about 0.010 in 3.
+  - The cause predates this phase. The phone lead fills the column and wraps to 5 lines in the fallback font and 6 in Inter, so the still render drops about 25–28 px when Inter arrives. It does so in both builds.
+  - A run records it only if the render painted before the font arrived.
+- Warm load: LCP 0.16–0.24 s in both.
+- The studio is never requested.
+
+**Checks.**
+
+- Fallback and web fonts give the same hero geometry, to the pixel, at 21 viewports from 320×640 to 2560×1440. No headline line wraps at any of them.
+- The facts end above the fold at 1280×720 (691 px), 1366×768 (738), 1024×768 (737), 1440×900 (864) and 1920×1080 (1040).
+- Reverse scroll from 100 % to 0 % restores every opacity and transform exactly.
+- The pointer is read only under `(hover: hover) and (pointer: fine)`, so it changes nothing on touch screens.
+- Reduced motion: no studio chunk, the poster is shown, and the cue is static.
+- Phone and portrait tablet: stacked layout with the square poster, and the cue is hidden.
+- `npx tsc -b`, `npx oxlint` and `npm test` (7 of 7) pass, and `npm run build` completes.
+
+**Not measured:** real phones, Safari, Firefox, and high-refresh displays.
+
+## 22. Phase 4 known limitations
+
+- **Stacked branch.** It is built on Phase 3 (PR #14), which is not merged yet.
+- **The finale shares the object.** The finale behind Contact uses the same instrument, so it also gets the new materials, the foot and the shorter light slot. Its rim stays the cool daylight colour, and its poster (`contact-*.webp`) was re-rendered.
+- **`envMapIntensity` is still not applied.** The floor's and the glass's values are ignored by three r163+ (see section 19). The look was tuned with that behaviour, so it was left as it is.
+- **Bearing disc.** It reads a little dark at the opening angle.
+- **Phone font swap.** On phones the lead re-wraps when Inter arrives (section 21). This predates Phase 4. The clean fix is a metric-matched fallback font for the whole site, which is a global typography change and outside this phase.
+- **`1lh` support.** It needs Chrome 109, Safari 16.4 or Firefox 120. Older browsers ignore it and keep the old behaviour.
+
+## 23. The Living Core: audit (2026-12-05)
+
+Starting point: Phase 4 (`03d9f93`). Findings before any change:
+
+- **Two objects, three scenes.** The hero and the finale each showed the instrument; Selected Work had its own gallery of plates. Between them the 3D switched off. Nothing travelled.
+- **Stage toggles.** `Stage.tsx` switched the studio by section (hero, work, contact) with separate ScrollTriggers.
+- **Opaque sheets.** About and Expertise are paper sheets with `isolation: isolate`, painted over the fixed canvas. Nothing in 3D could appear on them.
+- **Kept:** the palette, type, copy, section order and every project fact; the room, the gallery and its plates; Lenis on the GSAP ticker; posters first, the lazy studio chunk, stacked layouts with stills, reduced motion and context-loss handling.
+
+## 24. What the Living Core changed
+
+- **One sculpture** (`src/stage/core.ts`, which replaces `instrument.ts`). A kinetic object, not primitives:
+  - an outer ring of six engraved ceramic sectors with index ticks;
+  - a crowned chrome band on pins;
+  - an inner graphite gimbal with an emissive coral inlay line;
+  - a glass prism core between spider plates, wound with a glowing helix;
+  - 24 titanium blades and three orbit trails.
+
+  Every layer turns on its own axis. One `apply(state)` drives it from 15 numbers (`CoreState`).
+- **Six stages, one object** (`STAGES` in `choreography.ts`):
+
+  | Stage | Section | What changes |
+  |---|---|---|
+  | Formation | Hero | Assembles: rings close, glow low |
+  | Awakening | About | Gimbals open, the inlay lights |
+  | Precision | Selected Work | Rings square up; the blades align as index marks |
+  | Complexity | Expertise | Sectors part, blades lift onto orbits, trails run |
+  | Evolution | Journey | Turned further, glow at its strongest |
+  | Completion | Contact | Closed again, restrained |
+
+  Projects get variants of Precision (`data-core-variant`), so each composition differs.
+- **Slots, not scenes.**
+  - Each section marks the negative space the sculpture may use with an empty `div.core-slot[data-core]`.
+  - `Stage.tsx` measures slots on every ScrollTrigger refresh.
+    - `data-core-after` starts a slot below a sibling. Beside a sticky column, the sculpture also stays below that column's foot.
+    - `data-core-beside` starts a slot to the right of a sibling's actual glyphs. The About statement wraps differently at every width.
+  - `placeCore` maps the scroll position to centre, size and the two stages being mixed. It is a pure function of `scrollY`, so fast, reverse and repeated scrolling land on the same frame. Rules:
+    - slots that nearly touch (hero → About) share a glide;
+    - with copy between two slots, the sculpture rides off with its slot and is handed on only when it is fully off screen (orbits included);
+    - if the next slot is already in view, it climbs in from the bottom edge, 1.6× the page speed;
+    - beside a sticky column (Journey) it draws in to nothing as the slot closes, instead of sliding under the column.
+- **Selected Work.**
+  - It appears under the section title, left of the Musify record and beside the Bhoomi panel.
+  - The other four projects fill their width or leave too little room (the Finance plate leaves 185 px). It waits for them to pass, which keeps it off their copy and images.
+- **One canvas, see-through paper.**
+  - The canvas is transparent and sits above the paper backgrounds (`[data-paper]`), below the section content.
+  - Each frame, after the scene, a fullscreen pass erases the room wherever paper is on screen, with rounded top corners and the sheets' entrance scale. The sculpture writes stencil 1 and survives the pass.
+  - When paper fills the screen, the room isn't drawn at all.
+- **Camera-relative sculpture.**
+  - The sculpture hangs on a ray through its slot's screen point, at the pose's depth, sized to the slot. Its environment and the orange rim spot turn with the camera, so nothing jumps when a set cuts.
+  - In the rooms it is pulled nearer when that depth would sink it into the floor. On screen nothing changes; only its reflection does.
+- **Formation on load.** The live sculpture first matches the poster it fades in over. After 0.7 s it opens and locks back together over 2.4 s.
+- **Fallbacks.**
+  - The four posters were re-rendered from the new scene.
+  - Two transparent stills (`core-precision.webp`, `core-complexity.webp`, 38–39 kB, lazy) fill the Work-title and Expertise bands. They show until the live sculpture takes over, and for good when it never does: reduced motion, Save-Data, no WebGL. `.stage.is-live ~ main` hides them.
+  - Stacked layouts hide every slot.
+- **Two boot fixes found by profiling.**
+  - The glass's transmission pass needs render-target variants of every opaque material. Left to the first frame, they linked one after another in a single 2.2–2.5 s task. They are now compiled with `compileAsync` against a render target at boot.
+  - The glow light is no longer inside `root`. Hiding the sculpture changed the scene's light count and recompiled every material on the first scroll (four tasks of up to 477 ms). The light stays in the scene and goes dark instead.
+
+## 25. Living Core verification (measured 2026-12-05)
+
+Production builds of `03d9f93` and of this change were served side by side (`vite preview`). Each was driven by the same CDP script in headless Chrome at 1440×900, on the machine's GPU (ANGLE, Intel Iris Xe, D3D11). Runs alternated, two of each. Headless Chrome paced frames at about 6.9 ms here, so a frame interval of 13.8–14 ms means one missed interval at that pace, not at 60 Hz.
+
+| | Baseline `03d9f93` | Living Core |
+|---|---|---|
+| Studio live after navigation | 2.28–2.61 s | 2.87–3.25 s |
+| Longest task during boot | 274–293 ms | 277–290 ms |
+| LCP (headless) | 728–868 ms | 816–1016 ms |
+| CLS | 0.0006–0.0007 | 0.0006–0.0007 |
+| First slow scroll down (1200 px/s): frames > 50 ms, worst | 3, 111–118 ms | 4, 125 ms |
+| Slow scroll up, fast down/up (6000 px/s): frames > 25 ms | 0–2 | 0–1 |
+| Same passes: p95 frame interval | 7.1–13.7 ms | 13.8–13.9 ms |
+| Entry into Selected Work (2400 px/s), and 5× repeated at 9000 px/s | p99 ≤ 7.3 ms | p99 ≤ 14 ms, no frame > 14 ms |
+| Contact (finale) pass, worst frame | 14–27.9 ms | 14.1–21.1 ms |
+| Heap after GC, before → after the passes | 9.0–10.1 → 9.7–10.4 MB | 9.6–9.7 → 10.7–11.4 MB |
+| Console errors and warnings | none | none |
+
+- **Leak check.** Four rounds of six full-page passes and twelve jumps into Selected Work, with GC before each reading. Heap 9.8 → 10.3 → 12.0 → 10.5 → 10.7 MB, so it does not climb (baseline 8.6 → 10.4). DOM nodes 2848 (baseline 2832, +16 for the slots and stills); listeners 242 (238).
+- **Bundles (gzip):** main 154.3 kB (baseline 152.7); studio chunk 145.0 kB (141.0); CSS 8.6 kB (8.3); prerendered HTML 142.1 KiB (140.6).
+- **Tests:** 12 pass. Five are new: no crossing copy between slots, continuity at every pixel of scroll, held sculpture inside its slot, stage keyframes and clamping, and the sticky-column ceiling. `tsc -b` and oxlint are clean.
+- **Captured and inspected:**
+  - every half-viewport of the page at 1440×900, and every three quarters at 1024×768 and 900×700;
+  - reduced motion at 1440×900; `--disable-3d-apis` at 1440×900; a 390×844 phone;
+  - the Journey ending in seven steps;
+  - resize between 1440×900, 1180×820 and 1280×720 at About, Expertise and Musify, with slots re-measured;
+  - a reload mid-page (scroll restored, live again);
+  - `WEBGL_lose_context` (falls back to the poster, live again after restore, still one canvas);
+  - the poster-to-live handover frame by frame.
+
+## 26. Living Core known limitations
+
+- **Selected Work.** The sculpture is in two of six project compositions, by design: the others leave no room that doesn't cover copy or plates. Giving all six a place would mean changing their layouts. *(Done in §27: all six now have a place.)*
+- **Steady frame pacing.** At headless Chrome's ~6.9 ms pace, more frames take two intervals than in the baseline (p95 13.8 vs 7.1 ms in the same passes). No steady pass had a frame over 25 ms. This was not measured on a 60 Hz display or real phone/tablet hardware.
+- **Time to live is about 0.6 s later.** More programs compile, in parallel and without a long task; the poster covers the stage meanwhile.
+- **Medium gaps.** If a slot is already fully on screen when the sculpture is handed to it, the sculpture climbs in across the bottom edge and briefly sits below the slot. No current layout does this at the widths tested. *(Superseded in §27: there is no hand-off any more; the sculpture crosses receded.)*
+- **No WebGL.** Three.js logs its own "could not create a WebGL context" errors before the page falls back. As in the baseline, the studio chunk is still downloaded first.
+- **Glass over paper.** three r180's transmission pass clears to white at half alpha, so over the paper sections (no room behind) the prism reads lighter than over the sets.
+- **Fallback stills** don't show the trails, and the Formation intro has a hairline of misregistration in its first frame (ambient motion against the static poster).
+
+# The Living Core, always present
+
+Asked for: a centrepiece that keeps transforming in the background as the page scrolls, with effects around it and motion, and spacing that leaves the transformation visible.
+
+## 27. What changed (2026-12-05)
+
+- **It never leaves.** Between slots the sculpture used to ride off screen and be handed on. Now it stays on screen and *recedes* instead:
+  - `placeCore` returns `presence` (0–1) as well as centre and size. In a slot it is 1. Crossing copy, the sculpture shrinks to 72% (`GHOST.size`) and fades to 22% strength (`GHOST.strength`).
+  - Presence is driven by geometry: the share of the disc outside every slot's band, squared, so it is already back to 0 while any real part of the disc is over copy. In a crossing it is also limited by time near each end (`SETTLE`), so it fades before it moves and settles before it brightens.
+  - A slot carries the sculpture up with its bottom edge until it is a fifth of its size past the top of the screen (`BEYOND`). The next slot brings it in from the same distance below. A crossing takes at least 0.8 viewport heights of scroll (`TRANSIT`), on a smoothstep, so the speed stays under 4 px per px of scroll.
+  - It is still a pure function of `scrollY`: fast, reversed and repeated scrolling land on the same frame.
+- **How it recedes.** After the main pass, a full-screen pass inside the sculpture's stencil blends it towards what is behind it:
+  - over paper, alpha falls so the HTML paper shows through;
+  - over the room, it blends towards the fog colour (#101114).
+  
+  The glow, rim light, trails and motes fade with it. Their fade is applied after the colour-space conversion, so 22% means 22% on screen.
+- **Effects around it.** A field of motes (900 on the high tier, 480 on balanced) on the trails layer. Half sit on the orbit planes and half on tilted shells; each lights at its own threshold of a new `motes` channel in `CoreState`. Per stage: Formation 0.3, Awakening 0.75, Precision 0.45, Complexity 1, Evolution 0.85, Completion 0.3. In Precision they line up into rings with the blades; in Complexity they become a loose cloud. They are warm (coral) at the head and cool (#9fb2ff) at the tail.
+- **Motion.** Scrolling kicks a damped spring (ω 11.4 rad/s, ζ 0.6) driven by scroll speed. It adds to yaw, pitch and the dial, and swirls the motes, then settles. The sculpture also floats by 1.1% of its size. Both are transient: the pose at rest is still a function of scroll alone. Reduced motion never loads the studio, so it sees neither.
+- **Slots.**
+  - **Selected Work: all six projects now have a place**, each in its own spot:
+    - Finance: under the plate, left of the story;
+    - Voice: beside the name, above the pipeline (the story moves below it);
+    - Goa: above the title, left of the card;
+    - Placement: in the drop above its plate;
+    - Musify and Bhoomi: as before.
+    
+    Desktop only (≥1024 px). The page grows by about 800 px at 1440×900; phones are unchanged.
+  - **Expertise:** a second slot follows the sticky intro down the left column (`.expertise__follow`, ≥1024 px).
+  - **Hero:** the slot stops at the content column's edge, and starts right of the copy's glyphs (`data-core-beside`).
+  - A sticky column's own height now counts when it is measured (`Stage.tsx`). A slot under it starts below the column's foot, and a sculpture arriving there comes forward only below it.
+
+## 28. Verification (measured 2026-12-05)
+
+**Placement**, from the live page with the debug hooks (dev build, headless Chrome):
+
+| Viewport | On screen (≥ ⅓ of the disc) | At full strength (presence > 0.9) |
+|---|---|---|
+| 1440×900, before | 59.1% of the scroll | — |
+| 1440×900 | 100% | 40.1% |
+| 1920×1080 | 100% | 47% |
+| 1280×720 | 100% | 35.2% |
+| 1024×768 | 100% | 42.9% |
+
+The 1920, 1280 and 1024 rows were taken before the last glide and hero adjustments.
+
+- **Overlap.** Every visible text, image and control was tested, respecting overflow clipping, against the sculpture's disc wherever presence > 0.5. There were 0 hits at 1024×768, 1280×720, 1440×900, 1920×1080 and 2560×1440.
+- **Contrast** of the secondary text colour against the worst 0.1% of pixels inside the receded sculpture's disc (1440×900):
+  - light sections: 6.6:1 (11.0:1 with nothing behind);
+  - dark sections: 5.6–6.2:1 (8.3–12.1:1).
+
+**Performance.** Production builds of `f9d8ab3` and of this change were served side by side, under the same conditions as §25. Runs alternated, three of each.
+
+| | `f9d8ab3` | This change |
+|---|---|---|
+| Studio live after navigation | 2.90–2.94 s | 2.92–3.44 s |
+| Longest task during boot | 279–297 ms | 282–288 ms |
+| LCP (headless) | 796–848 ms | 816–1288 ms |
+| CLS | 0.0006 | 0.0008–0.0013 |
+| First slow scroll down: frames > 50 ms, worst | 4–5, 125–132 ms | 4–5, 125–139 ms |
+| Slow up, fast down/up: frames > 25 ms | 0 | 0–2 |
+| Same passes: p50 / p95 frame interval | 7.0 / 13.8–13.9 ms | 7.0 / 13.9–14.0 ms |
+| Same passes: frames delivered | — | 5–7% fewer |
+| Selected Work entry and 5× repeated: p99 | ≤ 14 ms | ≤ 14.1 ms |
+| Heap after the passes | 10.3–11.0 MB | 10.6–11.3 MB |
+| Console errors and warnings | none | none |
+
+- **Bundles (gzip):** main 154.7 kB (154.3); studio chunk 147.0 kB (145.0); CSS 8.75 kB (8.6); prerendered HTML 142.3 KiB (142.1).
+- **Tests:** 14 pass. Changed and new:
+  - at full strength it is only in negative space, and it moves only while receded;
+  - it never leaves the screen and reaches full strength in every slot;
+  - presence changes by less than 0.05 per px of scroll;
+  - it arrives under a sticky column only below the column.
+  
+  `tsc -b` and oxlint are clean.
+- **Fallbacks**, against `f9d8ab3`:
+  - 390×844 phone: 13 frames down the page, pixel-identical apart from reveal timing;
+  - reduced motion and `--disable-3d-apis` at 1440×900: stills and posters as before, the studio never goes live, and no new console messages.
+
+## 29. Known limitations
+
+- **Short viewports.** At about 900 px tall and below, the sticky intros of Expertise and Journey leave less than the 140 px minimum beside them, so those sections show only the receded sculpture. At 1280×720 that leaves 35% of the scroll at full strength.
+- **Receding over the set** blends towards one fog colour, an approximation of the room behind it. The floor reflection in the rooms does not recede with the sculpture.
+- **The hero handover** shifts slightly between poster and live frame at 1024, 1280 and 1440 wide and above 1760 px, since the slot now stops at the content column.
+- **Frame pacing.** The extra passes cost 5–7% of delivered frames in headless Chrome at its ~6.9 ms pace, with p50 and p95 unchanged. This was not measured on a 60 Hz display or on real tablet hardware.
+- **The motion is desktop-only.** Phones and tablets in stacked layouts keep the stills, as before.

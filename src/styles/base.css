@@ -205,10 +205,19 @@ button {
   background: transparent;
 }
 
-/* Light environments arrive as a sheet of paper laid over the dark ones. */
+/* Light environments arrive as a sheet of paper laid over the dark ones. The paper (and the Journey backdrop) sit in
+   the page's lowest layer, under the live 3D canvas, which is itself under every word: so the sculpture can hang over
+   paper and the set behind the dark sections is cut out of it (see src/stage/studio.ts). No isolation here, which
+   would lift the paper back over the canvas. */
 .section--sheet {
   background: transparent;
-  isolation: isolate;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--bg);
 }
 
 .sheet-bg {
@@ -747,6 +756,33 @@ button {
   pointer-events: none;
 }
 
+/* Live, the canvas rises over the paper and stays under the text: sections after it in the page are positioned, so
+   their content paints above it; their own backgrounds are transparent or live under it as paper. */
+.stage.is-live {
+  z-index: 0;
+  background: transparent;
+}
+
+/* The Living Core's places: empty boxes the stage measures, one per section, marking the negative space the sculpture
+   may occupy. They take no part in reading order or pointer events. */
+.core-slot {
+  pointer-events: none;
+}
+
+/* Where a slot leaves a band of the layout empty, a still of the sculpture holds it until the live one takes over, and
+   for good when it never does (reduced motion, Save-Data, no WebGL). */
+.core-slot__still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.stage.is-live ~ main .core-slot__still {
+  display: none;
+}
+
 .stage canvas,
 .stage__poster {
   position: absolute;
@@ -791,7 +827,8 @@ button {
 
 /* Stacked layouts (phones, portrait tablets) render no WebGL: in-flow renders inside the hero and contact replace it. */
 @media (max-width: 767.98px), (max-aspect-ratio: 23/20) {
-  .stage {
+  .stage,
+  .core-slot {
     display: none;
   }
 }

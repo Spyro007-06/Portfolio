@@ -60,6 +60,8 @@ export function Contact() {
 
         <div className="grid contact__grid">
           <Render name="contact" className="contact__render" />
+          {/* Completion: the resolved sculpture, left of the invitation. */}
+          <div className="core-slot contact__core" data-core="5" data-core-fit="0.8" aria-hidden="true" />
           <div className="contact__main">
             <h2 id="contact-title" className="display contact__title">
               {contact.heading.map((l) => (
