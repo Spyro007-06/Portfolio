@@ -19,14 +19,6 @@ export const person = {
   linkedin: { href: 'https://www.linkedin.com/in/tharun-b-l-143655398/', handle: 'tharun-b-l' },
 };
 
-export const sections = [
-  { id: 'about', label: 'About' },
-  { id: 'work', label: 'Work' },
-  { id: 'expertise', label: 'Expertise' },
-  { id: 'journey', label: 'Journey' },
-  { id: 'contact', label: 'Contact' },
-] as const;
-
 export const hero = {
   hello: 'Hi, I’m Tharun B.L —',
   // The last word is set in the serif italic.
@@ -38,6 +30,14 @@ export const hero = {
     { k: 'Now', v: 'Frontend Developer, AHAL AI' },
     { k: 'Focus', v: 'Frontend engineering × AI products' },
   ],
+  // The landing's cue, in the viewfinder.
+  enter: 'Scroll to enter',
+};
+
+// The name as a machined object (the landing): its corner line, and the part names its exploded view calls out.
+export const machine = {
+  edition: 'Independent Digital Portfolio / 2026',
+  parts: { face: 'Face plate · Ceramic', core: 'Core · Graphite', rear: 'Rear plate', jewel: 'Signal · Coral' },
 };
 
 export const about = {
@@ -255,8 +255,6 @@ export const work = {
     },
   ] satisfies Project[],
 };
-
-export const projectTitle = Object.fromEntries(work.items.map((p) => [p.id, p.title])) as Record<ProjectId, string>;
 
 /** A brand mark: a Simple Icons path, drawn in currentColor. */
 type Mark = { path: string; viewBox?: string };
