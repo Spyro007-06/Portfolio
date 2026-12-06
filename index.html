@@ -5,22 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Tharun B.L — Frontend Developer × AI Builder</title>
     <meta name="description" content="Tharun B.L builds interfaces for AI products — frontend engineering, interaction and motion, from Coimbatore, India." />
-    <meta name="theme-color" content="#101114" />
-    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#090a0d" />
+    <meta name="color-scheme" content="dark" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://tharunblportfolio.netlify.app/" />
     <meta property="og:title" content="Tharun B.L — Frontend Developer × AI Builder" />
     <meta property="og:description" content="Interfaces for AI products — frontend engineering, interaction and motion, from Coimbatore, India." />
     <meta property="og:image" content="https://tharunblportfolio.netlify.app/og.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%23101114'/%3E%3Cpath d='M20 44 32 20l12 24z' fill='none' stroke='%23F1EEE7' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M36 34 52 40' stroke='%23FF684A' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M36 36 52 46' stroke='%23A8B8FF' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23090a0d'/%3E%3Cpath d='M17 15h30v9h-3l-2-5h-6v30l4 1v2H24v-2l4-1V19h-6l-2 5h-3z' fill='%23e9e5dc'/%3E%3Ccircle cx='50' cy='49' r='4' fill='%23ff735f'/%3E%3C/svg%3E" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..600;1,6..96,400..600&family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;500;600&display=swap" />
     <script>
-      // Where the live 3D thread is expected (STACKED and MOTION in src/lib/motion.ts), the 2D spine stays hidden from
-      // the first paint; src/stage/Stage.tsx takes the class off again if the thread cannot run.
-      if (!matchMedia('(max-width: 767.98px), (max-aspect-ratio: 23/20), (prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('thread-3d');
+      // The live take runs on wide, landscape screens that allow motion (LIVE in src/take/chapters.ts). Setting the
+      // class before first paint keeps the static page from flashing there; if the engine is not ready in 5 s
+      // (no JavaScript module, no font), the static page is shown instead.
+      if (matchMedia('(prefers-reduced-motion: no-preference) and (min-width: 900px) and (min-height: 560px) and (min-aspect-ratio: 23/20)').matches) {
+        var root = document.documentElement;
+        root.classList.add('take-live');
+        setTimeout(function () { if (!root.classList.contains('take-ready')) root.classList.remove('take-live'); }, 5000);
+      }
     </script>
     <script type="application/ld+json">
       {

@@ -770,3 +770,267 @@ Asked for: a complete redesign of the layouts, scroll animation, effects and 3D 
 - **Reduced motion and `--disable-3d-apis`** were not checked in a browser this round. They take the same code path as phones (the inline script never adds `thread-3d`).
 - **Tablet landscape** (stacked off, 1024–1180 px wide) was not checked by eye.
 - **The thread material** is one bright metal. On a long straight run it can read as a plain white line.
+
+# The cover
+
+Asked for: an opening where the name fills the screen, and scrolling flies the camera closer to the name and through it into the rest of the page. Then, on review: nothing of the page may show until the camera is fully through the name, and inside the name the camera should fly down a tunnel of threads that weaves into the page's single thread. Built as: the name cut out of an ivory sheet, the camera flying through the full stop in "B.L" and down a woven tunnel whose threads meet at the free end of the hero coil.
+
+## 33. What changed (2026-12-05)
+
+- **The sheet.** `src/components/Cover.tsx` draws one ivory sheet over the first screen, on a 2D canvas: filled ivory, with the name and its full stop punched out. Each letter sits where a hidden SVG text puts it, so kerning and tracking are the browser's own. A coral ring rims the full stop. The canvas is redrawn only when the scroll changes or while the letters fade in. It replaced an SVG mask, which had the GPU re-rasterise the whole screen every frame (§34). Three labels sit in the corners (role, place, "Scroll to enter"; the prompt is `hero.enter` in `content.ts`).
+- **Type.** Space Grotesk 600 with −0.07 em tracking. It is set as large as the screen allows: one centred line on desktop, two lines flush left ("Tharun" / "B.L") in stacked layouts. It is measured in the sheet's own width, which excludes the scrollbar. The sheet stays plain ivory until the font has loaded (or 1.5 s have passed), so the screen never jumps on a font swap. Then the letters fade in over 0.9 s.
+- **The tunnel** (`src/stage/tunnel.ts`, pure, no three.js). A woven tube of 40 threads: 20 wound each way, 2 turns along its length.
+  - **The weave.** Each thread passes alternately over and under the threads of the other family, a plain weave like a braided sleeve.
+  - **The shape.** The tube runs straight down the middle of the screen from behind the camera's first position to where the camera comes to rest. There it narrows onto the free end of the hero coil, the first point of the page's thread.
+  - **Drawing.** `thread.ts` draws it as one merged mesh with the thread's own material: satin metal, periwinkle pulses running toward the point, and a coral glow where the threads meet.
+  - **Depth.** Fog in the page's own dark (`--ink`) drops the far end into darkness. It starts well behind the page at rest, so nothing on the page is touched by it.
+- **The flight** (`src/lib/cover.ts`, pure, no DOM). With the live thread, the hold is 200vh of scroll:
+  - **The name (first 40%).** The camera flies at the full stop at a steady speed, so the sheet grows as 1 / (1 − q). The letters look into the tunnel. The camera stays on the tube's axis but shifts its view so the tunnel vanishes behind the full stop, which drifts to the centre as if the camera turned to aim at it. The full stop opens to fill the screen and the sheet is hidden.
+  - **The tunnel.** The camera comes down the tube from 6× its resting distance, slowing all the way to rest (its distance falls as (1 − p)²).
+  - **The weave (from 62%).** The threads are drawn into the point where they meet. Their tails fade into the dark rather than ending in a hard cut. The hero coil comes out of that point (66% to 100%). The coil stays still until the reader lands, so the meeting point holds still through the flight; on the way back up, the tunnel follows wherever the coil has turned it.
+  - **The page (from 86%).** The hero copy fades in round the coil. Before that, nothing of the page is drawn: neither the copy nor the thread's reading line.
+
+  The same function drives every layer: the sheet, the hero copy (a 2D scale from the same point), the 3D camera, the tunnel's cut and the coil's draw.
+- **Without the live thread** (phones, stacked tablets, no WebGL): the hold is 110vh. The full stop opens onto plain dark at about 70% of it, and the hero fades in over the last fifth.
+- **The hold.** The hero sticks (`.threshold` in `App.tsx`, a spacer after it in `cover.css`) for the length of the hold. The Stage measures the page as if the hold were not there. If the 3D path is dropped at runtime, the hold's length changes, so the layout is refreshed. The hero's own exit animation starts once the hold ends, and its entrance plays as the copy fades in (`html.hero-in`). The nav comes down once the reader has landed (`html.cover-landed`), or as soon as keyboard focus reaches it. Focus that lands in the hero while it is still behind the sheet scrolls straight through.
+- **Who sees it.** The inline script in `index.html` adds `html.cover-on` only when motion is allowed. Reduced motion, and visitors with no JavaScript, start at the hero as before.
+
+## 34. Verification (measured 2026-12-05)
+
+- **Tests:** 14 pass. `src/lib/cover.test.ts` (5):
+  - nothing has moved at the top;
+  - at the end of the hold the camera is at rest, the threads have met and the page is in;
+  - the flight only moves forward, and nothing of the page shows before the reader is through;
+  - without the tunnel the reader comes through later;
+  - with no cover the page is at rest.
+
+  `src/stage/tunnel.test.ts` (2):
+  - every thread starts on the tube wall and ends exactly at the coil's free end;
+  - the two families cross with one thread outside and one inside.
+
+  `tsc -b` and oxlint are clean.
+- **Bundles (gzip):**
+
+  | Asset | Now | §31 |
+  | --- | --- | --- |
+  | main | 153.8 kB | 150.1 kB |
+  | thread chunk | 129.4 kB | 126.3 kB |
+  | CSS | 8.8 kB | 8.4 kB |
+  | prerendered HTML | 153.4 KiB | 152.8 KiB |
+- **In the browser** (dev build, in-app browser):
+  - **1440×900:** checked at 0, 0.2, 0.36, 0.45, 0.6, 0.72, 0.82, 0.84, 0.93 and 1 of the hold. The lattice shows through the letters. The full stop opens onto the tube. The threads are drawn into the coil's free end as the coil comes out, and the hero is at rest at the end.
+  - **Scrolling back up** to 0.6 after the coil had turned: the tunnel still meets at the coil's free end.
+  - **After the hold:** the Journey bead still sits on its DOM box.
+  - **382×728:** the full stop opens onto plain dark, and the hero fades in after the reader is through.
+  - No console errors.
+- **Frame timing.**
+  - **Setup:** production build in headless Chrome over CDP at 1440×900, WebGL on the Iris Xe through ANGLE/D3D11. Each run starts in a fresh Chrome with the live thread running. The display runs at 144 Hz, so one frame is 6.9 ms. Each run drives the scroll one step per frame for 120 frames; each figure is the median of 5 alternating runs.
+  - **The runs.** The name is the first 40% of the hold; the tunnel is the rest. "Page below" is 1800 px of ordinary page further down.
+
+    | ms, CPU 1× | name (sheet + tunnel) | tunnel | page below |
+    | --- | --- | --- | --- |
+    | SVG mask: median / p95 / max | 7.1 / 20.0 / 21.8 | 6.9 / 7.6 / 14.9 | 7.0 / 7.1 / 14.0 |
+    | SVG mask: frames over 20 ms | 32 of 600 | 3 of 600 | 1 of 600 |
+    | Canvas: median / p95 / max | 6.9 / 7.5 / 13.9 | 6.9 / 7.1 / 15.0 | 6.9 / 7.1 / 14.0 |
+    | Canvas: frames over 20 ms | 0 of 600 | 3 of 600 | 0 of 600 |
+
+    | ms, CPU 4× | name (sheet + tunnel) | tunnel | page below |
+    | --- | --- | --- | --- |
+    | SVG mask: median / p95 / max | 13.8 / 27.8 / 41.6 | 7.0 / 20.8 / 20.9 | 13.8 / 27.9 / 41.6 |
+    | SVG mask: frames over 20 ms | 247 of 600 | 36 of 600 | 240 of 600 |
+    | Canvas: median / p95 / max | 7.1 / 27.7 / 41.7 | 7.1 / 27.7 / 34.7 | 13.6 / 41.5 / 62.5 |
+    | Canvas: frames over 20 ms | 135 of 600 | 202 of 600 | 173 of 600 |
+  - **Where the time went.** A trace of the name phase with the 3D canvas hidden: under the SVG mask, the GPU's main thread spent 9.9 ms per frame, 7.1 ms of it rasterising the sheet. With the canvas it spends 5.6 ms, and the sheet's raster work no longer shows.
+  - **So:** the tunnel costs no more than scrolling the page, and with the canvas neither does the name. At 4× CPU the runs vary widely from one to the next. They show the name phase no slower than the page below, not a precise ratio.
+  - **A pitfall, for next time.** Some runs in between were taken with earlier test tabs still open in the same headless Chrome, which skews them. Only their direction was used: the tunnel was cheap, and the sheet was the cost. The scripts now close their tab, wait for the live thread, and each set of numbers above comes from a fresh Chrome.
+
+## 35. Known limitations
+
+- **Higher pixel densities were not measured.** The runs use a 1× screen. The canvas is drawn at up to 2× (retina, phones), which fills four times the pixels: cheap for a GPU, but not measured.
+- **The tunnel needs the 3D chunk.** It is imported after load. A reader who scrolls in before it is ready sees plain dark through the letters until it arrives. How often that happens was not measured.
+- **Not measured on a phone or a 60 Hz laptop.** The CPU throttle stands in for a slower machine only on the main thread, not for a weaker GPU.
+- **Reduced motion** was checked only before the tunnel was added, and only by removing the class, not by emulating the real preference.
+- **Tablet landscape** and very wide screens (over 1600 px) were not checked by eye.
+- **Not built yet:** the other two ideas proposed with the cover: a warm-to-cool material for the thread, and a pull-out ending at Contact.
+
+## 36. The Name Is the Machine: the brief and the plan (2026-12-06)
+
+The user's master brief recasts "Exploded View": the name is a machined object; on scroll the camera pushes in, the B comes apart, and the camera passes between its face plate and core into the page. Tokens: obsidian #090A0D, graphite #20232B, ceramic ivory #E9E5DC, electric periwinkle #8994FF, coral signal #FF735F (rare), steel grey #858B98. Type: Space Grotesk (the 3D name, headings), Manrope (body, nav), IBM Plex Mono (IDs, callouts, coordinates, metadata). Copy stays in `content.ts`.
+
+The plan, mapped to this repository:
+
+- **01 Look-dev** (this section and the next): `lookdev.html` and `src/lookdev/`, dev only, never built. Signed off by the user before 02.
+- **02 Signature transition:** the look-dev's object moves into the page as a lazy chunk, as `src/stage/` is today (vanilla three, no R3F). GSAP + ScrollTrigger drive one master camera over a pinned landing. Phase D ends with the B's inner graphite plate becoming the live HTML hero, by matching the plate's projected rectangle to a DOM element in the same frame. This replaces the Thread (`thread.ts`, `path.ts`) and the uncommitted Projector cover (`Cover.tsx`, `lib/cover.ts`).
+- **03 Portfolio stack:** the six chapters as HTML/CSS 3D plates (text stays selectable), each with its own motion, plus the layers-panel nav (`Nav.tsx` rebuilt).
+- **04 Interactions and case studies:** project modules, and case-study pages prerendered by `scripts/prerender.mjs`, which today writes a single page.
+- **05 Refinement:** mobile composition (no WebGL when `STACKED`), reduced motion (static assembled), adaptive quality, measured performance.
+
+## 37. Milestone 01: what changed (2026-12-06)
+
+- **Geometry.** Each letter is traced from the loaded web font (`src/lookdev/outline.ts`: marching squares, then simplification, then nesting into solids and holes) and built as five layers, front to back:
+  1. Ceramic face plate, with a rounded bevel.
+  2. Graphite core, front half.
+  3. Steel support plate, inset 0.022 em, which leaves a channel round the core's sides.
+  4. Graphite core, rear half.
+  5. Rear plate.
+- **Machining details.**
+  - **Dowels.** Two per letter, placed by `spots()` on a clearance map so they sit on the strokes' centre lines. They key the core to the face plate and to the rear plate, which takes them in through-holes.
+  - **Serial.** The B carries a laser-marked serial up its stem. It appears only in the close-up.
+  - **The full stop.** A coral stone in a turned graphite seat, counterbored, with a polished cone under the stone. The stone has 12 sides, with two rings of facets on the crown and two on the pavilion.
+- **The inset is traced, not offset.** ExtrudeGeometry's own inset (a negative `bevelOffset`) mis-triangulates the caps in three r180: the L's face filled in as a wedge, with cap area 0.1965 against the outline's 0.1205. So the support's outline is the glyph eroded in the bitmap (`clearance()`) and traced again.
+- **Materials.**
+  - Anodised graphite cores; darker rear plates; bead-blasted steel supports; polished steel dowels and cone.
+  - Glazed ivory ceramic faces.
+  - The stone is translucent with dispersion and a faint inner glow. Its reflections are boosted past physical: at ior 1.77 a facet returns about 8% of the studio, too little to sparkle.
+- **Studio.**
+  - **Strip lights.** The brief's two long strips are RectAreaLights, so their highlights are local and move with the camera. The key strip is re-aimed every frame so its mirror reflection lands where the shot wants it.
+  - **Environment.** The PMREM environment adds the strips' glow and a faint top light. The periwinkle rim is a long low strip behind and above, so it draws top edges rather than tinting walls. A dim backdrop makes walls facing away read as metal.
+  - **Shadows and floor.** A directional key casts the shadows between parts. There is no floor; an earlier one only added a blue haze.
+- **Motion** (one scrub standing in for the scroll):
+  - **Landing.** Dark, then the strip's reflection crosses the name and settles a little right of centre. The studio fills in and the stone lights last. The object settles from a slight turn, then breathes on its turntable.
+  - **Pointer.** It leans the object, orbits the camera a degree or two, and slides the strip's highlight.
+  - **Close-up.** The rest of the name parts sideways. The B's layers separate along the depth axis, and the stone rises out of its seat and turns. The camera pushes in to a three-quarter view, and the strip leans so the plates carry a diagonal band.
+  - **Callouts.** They attach like a spec sheet: part name in mono, a real fact from `content.ts` under it, labels in the frame's four empty bands.
+- **Copy.** New in `content.ts`: `machine` holds the corner line "Independent Digital Portfolio / 2026" and the part names.
+
+## 38. Milestone 01: verification (measured 2026-12-06)
+
+- **Tests:** `src/lookdev/outline.test.ts`, 4 pass: a ring traces as one solid with one hole; separate shapes stay separate; pins sit on a stroke's centre line, far apart, and only where there is room; an empty bitmap has no outlines. `tsc -p tsconfig.app.json` and oxlint are clean.
+- **By eye:** full-resolution stills (headless Chrome, 1440×900) at:
+  - the landing, at 1.4 s and 2.4 s into the reveal and at rest;
+  - halfway through the scrub;
+  - fully exploded.
+
+  In the in-app browser, Play runs the scrub to the end. No console errors.
+- **Frame timing** (dev server, headless Chrome over CDP, 1440×900 at 1×, Iris Xe through ANGLE/D3D11; 5 runs of 240 frames per state, medians of runs):
+
+  | ms | landing (still) | scrub 0 → 1 | exploded (still) |
+  | --- | --- | --- | --- |
+  | Capped at the display's 60 Hz: median / p95 / max | 16.7 / 16.8 / 18.5 | 16.7 / 16.8 / 17.5 | 16.7 / 16.8 / 17.3 |
+  | Capped: frames over 20 ms | 0 of 1200 | 1 of 1200 | 1 of 1200 |
+  | Uncapped (no vsync): median | 4.9 | 4.7 | 7.4 |
+
+  The display ran at 60 Hz this time (§34's runs were at 144 Hz). Uncapped, the p95 was 25–33 ms. That kind of jitter is common when rendering without vsync, so it is not counted either way. The frame cost includes the shadow pass and the stone's transmission pass. Draw calls were not reduced: the B's neighbours are still five meshes and four dowels each.
+
+## 39. Milestone 01: known limitations
+
+- **Not measured:** 2× pixel density, phones, the RTX 4050, a production build. Startup (font load, tracing, compiling) took about 1.6 s with a warm cache.
+- **Unbatched letters.** Each letter is its own five meshes plus its dowels. Batching the letters that never come apart is 05 work.
+- **The stone** reads as a cut stone in the close-up. At landing size it reads as a lit coral bead. True refraction of the studio would need brighter sources than this black studio has.
+- **The transition is look-dev only.** The scrub is not a scroll, the name parting sideways is a placeholder for 02's choreography, and Phase D (through the gap into the HTML hero) is not built.
+
+## 40. One Take: the idea (2026-12-06)
+
+The user asked again for a completely new landing-and-scroll concept: their name as the landing, the camera moving closer and merging into the portfolio, art-directed and seamless like a high-budget film. "One Take" is the answer. It reuses nothing from the Thread, the tunnel, the Projector or the Machine: there is no flight through a hole and no 3D object.
+
+- **The idea.** The whole portfolio is one uncut camera move (a "oner") over a single, enormous setting of the name. Every chapter is printed on the same plane, in a field the letters already make. Scroll is the only clock. The final shot pulls back to the whole name, so the visitor finds they were inside it all along.
+- **The type is the set.** The name is set in Bodoni Moda caps (opsz 96). Its stems become the page's bands and its hairlines become the page's rules. Content rules are drawn at the font's own hairline weight (0.002 em).
+- **The merge.** The camera pushes into the gap between the T's stem and the H's first stem. The T's crossbar and bracket frame the hero from above. The hero copy was printed there all along: it resolves as the frame closes in, by apparent scale. There is no cut and no fade to black.
+- **Chapters, one per letter.**
+  - T: Intro.
+  - H: About, inside the counter. The crossbar is the divider between "Understand the problem." and "Then make it simple."
+  - A: Principles, under the crossbar, between the legs.
+  - U: Work, held inside the cup.
+  - B: Expertise, in the two bowls.
+  - The full stop: Journey, which ends on the coral full stop.
+  - L: Contact. The email rests on the L's foot, which underlines it.
+  - R and N are passed through. The HUD index is the name itself: chapter letters link, the rest are set but inert.
+- **Camera language.**
+  - Moves between letters are van Wijk–Nuij pan-and-zoom paths (as in d3.interpolateZoom), so long moves crane back and land again. They are eased with smootherstep and bank up to 0.6° into the move.
+  - Reading inside a chapter is a straight pan, 1:1 with scroll.
+  - On load the lens racks focus onto the name; at the landing the camera drifts slightly, like a handheld camera.
+  - The name gets motion blur from a 180° shutter.
+- **Finish.** Moving film grain and lens falloff. A viewfinder HUD carries the role, the place, and a scroll-driven timecode with a coral REC dot. The dot matches the full stop and stops blinking at "End of take".
+- **Palette.** Kept from the user's brief: obsidian, ivory, coral (the full stop only), steel.
+
+## 41. One Take look-dev: what was built (2026-12-06)
+
+Dev only, never built: `onetake.html` and `src/onetake/` (`camera.ts` with `camera.test.ts`, `main.ts`, `onetake.css`). Nothing in the live site changed.
+
+- **`camera.ts`** (pure):
+  - `zoomPath`: the van Wijk–Nuij path.
+  - `sample(keys, scrollY)`: 'crane' keys follow the eased zoom path with bank; 'pan' keys are linear in position and logarithmic in zoom.
+- **`main.ts`.** The name is drawn on one 2D canvas, per glyph, at kerned origins. The motion blur draws n sub-frames with `lighter` at 1/n, in (colour − ground), which averages them exactly. All copy is real DOM text from `content.ts`, inside one world element that gets the camera's matrix every frame. Each block's type is sized so that it reads 16 px per em at its own stop. A chapter's reading pan is measured from its laid-out copy.
+- **Copy visibility.** Copy opacity follows apparent scale, so it resolves as the camera arrives. It is also faded by scroll distance from its chapter, so a neighbour's copy at the frame edge stays dark. Lines stagger in.
+- **Accessibility.** Tabbing into a chapter's link brings the camera there.
+- **Look-dev page.** Scroll restoration is manual, so the page always starts on the landing.
+
+## 42. One Take look-dev: verification and known limitations (measured 2026-12-06)
+
+- **Tests.** `src/onetake/camera.test.ts`, 5 pass:
+  - paths land exactly on their keys;
+  - the opening push only ever closes in;
+  - a crane between close-ups pulls back and banks;
+  - a reading pan is constant-speed.
+
+  `tsc -p tsconfig.app.json` and oxlint are clean.
+- **By eye.** Full-resolution stills from headless Chrome over CDP at 1440×900: the landing; 40, 70, 85 and 95% through the push; every chapter stop; the journey's last frame; the closing pull-out. `docs/onetake/contact-sheet.png` holds nine of them.
+- **Frame timing.** Dev server; headless Chrome over CDP; 1440×900 at 1×; a scripted scroll through the whole take at 0.6% of a viewport per frame; 3 runs of 2,617 frames. The display ran at 60 Hz.
+
+  | Median | p95 | Frames over 20 ms | Long tasks |
+  | --- | --- | --- | --- |
+  | 16.7 ms | 16.8 ms | 11, 19 and 11 | 0 |
+
+  One run had a single 233 ms frame. It is not traced; it was not a main-thread long task.
+- **Not done.**
+  - Phones and portrait: compositions are set for landscape only.
+  - Reduced motion: it needs a static editorial layout, with crops of each letter as section heads.
+  - Case-study pages.
+  - Moving into the real site (`index.html`, prerender).
+  - 2× density and the RTX 4050 were not measured.
+  - Chrome only.
+
+## 43. One Take: the site (2026-12-06)
+
+The user approved One Take ("Yes, build it"), with permission to restructure the whole portfolio. It replaces the previous site: the page is now the take.
+
+- **One markup, two layouts.**
+  - `src/App.tsx` renders every chapter once, as plain semantic HTML: an h1 with the name, then sections `intro`, `about`, `principles`, `work`, `expertise`, `journey`, `contact`, and a sign-off. All copy comes from `content.ts`.
+  - **Live** (`html.take-live`): on wide, landscape screens that allow motion (`LIVE` in `src/take/chapters.ts`, mirrored by the inline script in `index.html`). `src/take/engine.ts` lifts every `[data-block]` onto the plane of the name and flies the camera over it, as in the look-dev.
+  - **Static**: everywhere else (phones, portrait, narrow windows, reduced motion, no JavaScript). The same markup is an editorial page: the name set huge, then each chapter opening on a crop of its letter (an SVG glyph, `Crop`). On wide screens without the take, the crop holds sticky beside the copy. Where motion is allowed and the browser has scroll timelines, each letter settles into its crop as it scrolls in.
+- **`src/take/chapters.ts`.** The compositions, shared by the engine and the markup: each chapter's letter, frame, block placements, and the crop for the static page.
+- **`src/take/camera.ts`.** Gains `fit()`: a chapter's stop at any viewport. Compositions are set at 1440 wide (16 px per em). Elsewhere the frame zooms only as far as keeps type between 15 and 19 px per em, slides until its copy clears the sides, and rises until its top clears the viewfinder.
+- **Engine changes from the look-dev.**
+  - Starts after Bodoni Moda loads (3.5 s cap). If the face is missing it falls back to the static page; so does the inline script, if the engine is not ready in 5 s.
+  - Redraws only when the scroll or the handheld drift moves, and always finishes a move on a sharp (unblurred) frame.
+  - In-page links (the viewfinder's letters, the skip link) fly the camera to their chapter.
+  - Tab moves the camera to whatever has keyboard focus, centred in the reading pan. Faded copy stays focusable but never catches the pointer.
+  - Crossing the `LIVE` breakpoint tears the take down to the static page and back.
+- **Case studies.** One `<dialog>` per project, opened from its title in the U. Each is an ivory sheet drawn in from the right, with the summary, the architecture as numbered steps, problem, approach, under the hood (with Bhoomi's role line), interface notes, stack, Musify's screenshots, and links or notes. Lenis stops while a sheet is open (`data-lenis-prevent` lets the sheet scroll). Esc, the Close button, and (where supported) a click on the backdrop close it.
+- **About** now also carries "What I like building" and "Currently exploring". **Journey** carries each entry's text. **Contact** carries the availability status and "Request résumé" (a mailto request).
+- **Type and tokens.** Bodoni Moda (name and display), Manrope (text), IBM Plex Mono (labels). Obsidian, ivory, coral for the full stop and accents, steel.
+- **Removed.** `src/sections`, `src/stage`, `src/components`, `src/lib`, `src/styles/base.css`, `src/onetake`, `onetake.html`, and the `gsap` and `@gsap/react` packages. The look-dev (`lookdev.html`, `src/lookdev`) still works; it no longer imports base.css. The uncommitted Projector edits these files carried are in `stash@{0}`.
+
+## 44. One Take: verification (measured 2026-12-06)
+
+- **Checks.**
+  - `npm test`: 11 pass. These are the camera's 7, including 2 for `fit()`, and the look-dev's 4.
+  - `tsc -b` and oxlint are clean.
+  - `npm run build` prerenders 26.4 KiB of HTML.
+  - Bundles: JS 282 kB (91 kB gzip), CSS 14 kB (4.3 kB gzip).
+- **By eye.** Headless Chrome over CDP, full-resolution stills.
+  - **Live** at 1440×900, 1024×768 and 1920×1080: every stop, the reading pans' last frames, and the pull-out.
+  - **Static**: at 390×844, and at 1440×900 with reduced motion.
+  - **Case studies**: open on desktop and phone.
+
+  `docs/onetake/site-live-1.png`, `site-live-2.png`, `site-phone.png` and `site-case-study.png` hold them.
+- **Keyboard.** A scripted Tab walk through the live take:
+  - Skip link, then the seven letters, then every link and button in the copy. Each focused item lands on screen with its copy fully resolved.
+  - A viewfinder letter flies to its chapter and focuses it.
+  - A case study opens with focus on Close and the take paused; Esc closes it and returns focus to the title.
+- **Breakpoint.** 1440 → 800 → 1440 wide: the take stops, every inline style and the body height are removed, the static page scrolls, and the take comes back.
+- **Frame timing.** Production build (`vite preview`, `?debug` exposes the camera); headless Chrome; 1440×900 at 1×; a scripted scroll through the whole take at 0.6% of a viewport per frame; 3 runs of 2,654 frames; 60 Hz display.
+
+  | Median | p95 | Frames over 20 ms | Max | Long tasks |
+  | --- | --- | --- | --- | --- |
+  | 16.7 ms | 17.0–17.1 ms | 23, 30 and 30 | 34–50 ms | 0 |
+
+  Before opacity writes were skipped when unchanged, the over-20 ms counts were 46, 42 and 26.
+
+## 45. One Take: known limitations
+
+- **Hardware and browsers.** Measured in Chrome only, at 1× density, on the Iris Xe. 2× density, the RTX 4050, Safari and Firefox were not measured.
+- **Backdrop click.** Closing a case study by clicking the backdrop relies on `closedby="any"`, which not every browser supports; Esc and Close work everywhere.
+- **1024 wide.** At the intro's arrival, the facts row briefly sits under the viewfinder's place line until the reading pan moves on.
+- **Static page.** The viewfinder letters do not mark the current chapter.
+- **Fonts.** Google Fonts with `display=swap`, so the static page can shift when Bodoni Moda arrives.
