@@ -1,8 +1,5 @@
-node_modules
-dist
-*.local
-*.log
-.DS_Store
-.claude/
-.playwright-mcp
-dist-ssr
+node_modules/
+dist/
+.astro/
+test-results/
+playwright-report/

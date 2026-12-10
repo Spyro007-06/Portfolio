@@ -1,0 +1,122 @@
+/* Chapters 01, 02, 04, 05, 06. Chapter 03 and case studies live in work.css. */
+
+/* ── 04 Capabilities ─────────────────────────────────────────────────────── */
+.caps-head { margin-bottom: clamp(2.5rem, 5vw, 4rem); }
+.caps-intro { color: var(--stone); max-width: 34rem; }
+.caps-tabs { display: grid; align-content: start; gap: 0; border-top: 1px solid var(--line-d); background: rgba(17, 18, 17, 0.82); }
+.caps-tabs[hidden] { display: none; }
+.cap-tab {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 1.25rem; text-align: left;
+  padding: 1rem 0.5rem 1rem 0; border-bottom: 1px solid var(--line-d); min-height: 44px;
+  color: var(--concrete); transition: color 0.3s;
+}
+.cap-num {
+  font-size: clamp(2.5rem, 1rem + 4vw, 5.5rem); font-weight: 800; letter-spacing: -0.05em; line-height: 0.9;
+  color: transparent; -webkit-text-stroke: 1px var(--concrete); transition: color 0.4s, -webkit-text-stroke-color 0.4s;
+}
+.cap-name { font-size: var(--t-h3); font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; }
+.cap-tab:hover { color: var(--paper); }
+.cap-tab[aria-selected="true"] { color: var(--paper); }
+.cap-tab[aria-selected="true"] .cap-num { color: var(--vermilion); -webkit-text-stroke-color: var(--vermilion); }
+.caps-panels { display: grid; gap: 2.5rem; min-width: 0; }
+.cap-panel, .demo, .demo > * { min-width: 0; } /* grid items: let the SVG stages shrink to the panel */
+.cap-panel { background: var(--graphite); border: 1px solid var(--line-d); padding: clamp(1.25rem, 2.4vw, 2rem); display: grid; gap: 1rem; align-content: start; }
+.cap-panel[hidden] { display: none; }
+.cap-panel-num { color: var(--vermilion); }
+.cap-line { font-size: var(--t-lede); line-height: 1.25; letter-spacing: -0.015em; font-weight: 500; }
+.cap-tech { color: var(--concrete); }
+@media (min-width: 1024px) {
+  .caps-head { grid-column: 1 / 7; }
+  .caps-tabs { grid-column: 1 / 6; grid-row: 2; }
+  .caps-panels { grid-column: 6 / -1; }
+  .caps-panels { grid-row: 2; }
+}
+
+/* Demos (src/motion/demos.ts). Controls are hidden until the demo code runs. */
+.demo { display: grid; gap: 1rem; margin-top: 0.5rem; }
+.demo[hidden] { display: none; }
+.demo-cap { color: var(--concrete); text-transform: none; letter-spacing: 0.01em; font-size: 0.8125rem; line-height: 1.5; }
+.demo-range { display: grid; grid-template-columns: 9rem 1fr 4.5rem; align-items: center; gap: 0.75rem; color: var(--stone); }
+.demo-range input { accent-color: var(--vermilion); width: 100%; min-height: 32px; }
+.demo-range output { color: var(--vermilion); text-align: right; }
+.demo-read, .demo-note { color: var(--concrete); }
+.demo-read b { color: var(--vermilion); font-weight: 500; }
+/* Experiment header */
+.lab-head { display: grid; gap: 0.5rem; }
+.lab-title { display: flex; align-items: baseline; gap: 0.75rem; font-size: var(--t-h3); font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; }
+.lab-title .mono { color: var(--vermilion); font-size: 0.6875rem; letter-spacing: 0.08em; }
+.lab-hint { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; color: var(--stone); text-transform: none; letter-spacing: 0.01em; font-size: 0.75rem; }
+.lab-hint span { color: var(--concrete); text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.625rem; }
+.lab-frame, .li-stage, .ty-stage, .sv-stage, .cg-stage, .sc-view { background: #0C0D0C; border: 1px solid var(--line-d); }
+
+/* 01 Layered interface */
+.li-stage { position: relative; height: clamp(17rem, 26vw, 21rem); perspective: 1100px; overflow: hidden; touch-action: pan-y; }
+.li-panel { position: absolute; left: 5%; top: 7%; width: 46%; border: 1px solid #34352F; border-radius: 8px; padding: 0.9rem; background: rgba(28, 29, 26, 0.92); transform-style: preserve-3d; box-shadow: 0 24px 48px -24px rgba(0, 0, 0, 0.8); }
+.li-panel > .mono { color: var(--concrete); font-size: 0.625rem; margin-bottom: 0.5rem; }
+.li-list ul { display: grid; gap: 2px; }
+.li-list button { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 40px; padding: 0.4rem 0.6rem; border-radius: 5px; text-align: left; transition: background-color 0.3s, color 0.3s; }
+.li-list button:hover { background: #2A2B27; }
+.li-list button[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
+.li-list button .mono { color: #A09F97; font-size: 0.625rem; }
+.li-list button[aria-pressed="true"] .mono { color: var(--ink-soft); }
+.li-detail { left: 42%; top: 20%; width: 52%; min-height: 9.5rem; background: rgba(36, 37, 33, 0.96); border-color: #4A4B44; }
+.li-card { display: grid; gap: 0.35rem; }
+.li-card[hidden] { display: none; }
+.demo > .ex-seg, .sv-controls .ex-seg { justify-self: start; }
+.li-card .mono { color: var(--vermilion); font-size: 0.625rem; text-transform: none; }
+.li-title { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
+.li-kicker { color: var(--stone); font-size: 0.875rem; }
+.li-stack { color: var(--concrete) !important; }
+.li-status { left: 20%; top: auto; bottom: 7%; width: 48%; display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.9rem; background: var(--vermilion); color: var(--ink); border: 0; font-size: 0.625rem; }
+.li-meter { flex: 1; height: 2px; background: rgba(23, 24, 23, 0.3); }
+@media (max-width: 767px) {
+  .li-stage { height: 25rem; }
+  .li-list { width: 72%; }
+  .li-list button .mono { display: none; }
+  .li-detail { left: 22%; top: 44%; width: 72%; min-height: 0; }
+  .li-status { left: 8%; width: 70%; bottom: 3%; }
+}
+.li-meter i { display: block; height: 100%; background: var(--ink); }
+/* 02 Interactive typography */
+.ty-stage { display: grid; place-items: center; min-height: clamp(10rem, 16vw, 13rem); overflow: hidden; cursor: crosshair; touch-action: pan-y; }
+.ty-word { display: flex; font-size: clamp(3.25rem, 1rem + 6.5vw, 7rem); line-height: 1; letter-spacing: -0.02em; font-weight: 300; }
+.ty-word span { display: inline-block; text-align: center; will-change: transform; }
+.ty-word span:nth-child(3) { color: var(--vermilion); }
+/* 03 SVG motion */
+.sv-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.sv-stage { width: 100%; height: auto; display: block; overflow: visible; }
+.sv-grid line { stroke: #1D1E1B; stroke-width: 1; }
+.sv-link { fill: none; stroke: #4A4B44; stroke-width: 2; transition: stroke 0.4s; }
+.sv-link.is-on { stroke: var(--paper); }
+.sv-core { fill: none; stroke: var(--paper); stroke-width: 2; }
+.sv-core-fill { fill: var(--vermilion); opacity: 0.9; }
+.sv-pulse { fill: var(--vermilion); }
+.sv-node { cursor: pointer; outline: none; }
+.sv-node circle { fill: #141513; stroke: var(--concrete); stroke-width: 1.5; transition: fill 0.3s, stroke 0.3s; }
+.sv-node text { fill: var(--stone); font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+.sv-node:hover circle, .sv-node.is-on circle, .sv-node:focus-visible circle { fill: var(--paper); stroke: var(--paper); }
+.sv-node:focus-visible circle { stroke: var(--vermilion); stroke-width: 3; }
+@media (max-width: 767px) { .sv-node text { font-size: 20px; } } /* the 600-unit viewBox renders at ~0.55× on a phone */
+/* 04 Creative geometry */
+.cg-wrap { display: grid; gap: 1rem; }
+.cg-stage { width: 100%; max-width: 24rem; aspect-ratio: 1; margin-inline: auto; cursor: crosshair; touch-action: pan-y; }
+.cg-stage polygon { fill: none; stroke: var(--silver); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+.cg-stage polygon:nth-child(even) { stroke: #5A5B54; }
+.cg-stage polygon.is-accent { stroke: var(--vermilion); stroke-width: 2; }
+.cg-controls { display: grid; gap: 0.5rem; align-content: start; }
+.cg-controls .ex-toggle { justify-self: start; }
+@media (min-width: 1280px) { .cg-wrap { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; } }
+/* 05 Scroll animation */
+.sc-view { height: clamp(15rem, 22vw, 18rem); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--vermilion) transparent; }
+.sc-track { height: 420%; }
+.sc-stage { position: sticky; top: 0; height: clamp(15rem, 22vw, 18rem); overflow: hidden; display: grid; place-items: center; }
+.sc-mask { position: absolute; inset: 0; display: grid; place-items: center; background: var(--paper); color: var(--ink); }
+.sc-word { font-size: clamp(3rem, 1rem + 5vw, 6rem); line-height: 1; letter-spacing: -0.03em; will-change: transform; }
+.sc-shape { position: absolute; width: 4.5rem; aspect-ratio: 1; background: var(--vermilion); bottom: 18%; left: calc(50% - 2.25rem); mix-blend-mode: multiply; will-change: transform; }
+.sc-steps { position: absolute; left: 0.75rem; bottom: 0.6rem; display: flex; gap: 0.9rem; font-size: 0.625rem; color: #8C8B83; z-index: 1; }
+.sc-steps li { transition: color 0.3s; }
+.sc-steps li.is-on { color: var(--vermilion); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pill, .cap-tab, .cap-num { transition: none; }
+}

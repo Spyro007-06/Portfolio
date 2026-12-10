@@ -1,0 +1,198 @@
+/* Base: reset, layering, grid, chrome (bar, menu, rail, cursor label), shared controls. */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: var(--bar); background: var(--char); }
+body {
+  margin: 0;
+  background: var(--char);
+  color: var(--paper);
+  font: 400 var(--t-body)/1.55 var(--font-display);
+  font-kerning: normal;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+img, svg, video, canvas { display: block; max-width: 100%; }
+h1, h2, h3, h4, p, dl, dd, ol, ul, figure { margin: 0; }
+ol, ul { padding: 0; list-style: none; }
+a { color: inherit; text-decoration: none; }
+button, select { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+::selection { background: var(--vermilion); color: var(--ink); }
+
+.mono { font-family: var(--font-mono); font-size: var(--t-meta); letter-spacing: 0.06em; text-transform: uppercase; font-weight: 400; }
+.serif { font-family: var(--font-serif); font-style: italic; font-weight: 400; letter-spacing: -0.01em; text-transform: none; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+:focus-visible { outline: 2px solid var(--vermilion); outline-offset: 4px; }
+.light :focus-visible, .show--screens :focus-visible, .show--layers :focus-visible { outline-color: var(--ink); }
+main:focus { outline: none; }
+
+.skip {
+  position: fixed; left: var(--gutter); top: 0.75rem; z-index: 100;
+  padding: 0.6rem 1rem; background: var(--paper); color: var(--ink);
+  transform: translateY(-200%);
+}
+.skip:focus { transform: none; }
+
+/* ── Layering ─────────────────────────────────────────────
+   The form's canvas is a fixed layer at z-index 1. Content sits at z-index 2, above it; elements marked
+   .layer-back sit at 0, so the form passes in front of them. A .layered element sets no z-index of its own
+   (that would trap its children), so its children can choose a side. */
+.atmos {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60vw 50vh at 78% 38%, rgba(241, 90, 56, 0.09), transparent 70%),
+    radial-gradient(70vw 60vh at 12% 100%, rgba(201, 198, 190, 0.07), transparent 70%),
+    var(--char);
+}
+/* Back layer: a faint construction grid (the 12 columns, plus a horizon), faded toward the edges. */
+.atmos::before {
+  content: ""; position: absolute; inset: 0; opacity: 0.5;
+  background:
+    linear-gradient(to bottom, transparent calc(62% - 0.5px), var(--line-d) calc(62% - 0.5px), var(--line-d) calc(62% + 0.5px), transparent calc(62% + 0.5px)),
+    repeating-linear-gradient(to right, transparent 0 calc((100% - 2 * var(--gutter)) / 12 - 1px), var(--line-d) calc((100% - 2 * var(--gutter)) / 12 - 1px) calc((100% - 2 * var(--gutter)) / 12));
+  background-position: 0 0, var(--gutter) 0;
+  background-size: 100% 100%, calc(100% - 2 * var(--gutter)) 100%;
+  background-repeat: no-repeat;
+  mask-image: radial-gradient(80% 70% at 60% 45%, #000 20%, transparent 80%);
+}
+@media (max-width: 767px) { .atmos::before { display: none; } }
+.layer-back { position: relative; z-index: 0; }
+.layered > :not(.layered):not(.layer-back),
+main > .ch > :not(.layered):not(.layer-back) { position: relative; z-index: 2; }
+/* Grid: 4 / 8 / 12 columns. Children place themselves with grid-column. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  column-gap: var(--col-gap);
+  padding-inline: var(--gutter);
+}
+.grid > * { grid-column: 1 / -1; }
+
+/* Chapters */
+.ch { position: relative; padding-block: var(--section); }
+.light { background: var(--paper); color: var(--ink); }
+main > .light { z-index: 1; } /* light chapters cover the form layer instead of letting it bleed over them */
+.ch-tag { display: flex; gap: 1.25rem; align-items: baseline; margin-bottom: clamp(2rem, 5vw, 4rem); color: var(--concrete); }
+.ch-tag span { color: var(--vermilion); }
+.light .ch-tag { color: var(--ink-soft); }
+.light .ch-tag span { color: var(--ink); }
+.lede { font-size: var(--t-lede); line-height: 1.3; letter-spacing: -0.015em; font-weight: 500; }
+.dot { color: var(--vermilion); }
+
+/* Kinetic headlines: words stack as blocks; motion splits them into masked lines. */
+[data-kinetic] { font-weight: 800; letter-spacing: -0.05em; line-height: 0.86; text-transform: uppercase; }
+[data-kinetic] .kw { display: block; }
+[data-kinetic] .serif { font-size: 1.14em; line-height: 0.8; letter-spacing: -0.02em; }
+
+/* Pills: the shared button/link shape. */
+.pill {
+  display: inline-flex; align-items: center; gap: 0.5em; min-height: 44px; padding: 0.55rem 1.15rem;
+  border: 1px solid currentColor; border-radius: 999px; font-weight: 600; font-size: 0.9375rem; white-space: nowrap;
+  transition: background-color 0.35s var(--ease-out), color 0.35s var(--ease-out), border-color 0.35s;
+}
+.pill:hover { background: var(--paper); color: var(--ink); border-color: var(--paper); }
+.light .pill:hover, .show--screens .pill:hover, .show--layers .pill:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.pill--solid { background: var(--vermilion); color: var(--ink); border-color: var(--vermilion); }
+.pill--solid:hover { background: var(--paper); border-color: var(--paper); }
+/* Press feedback and a nudge for the arrow inside a call to action. */
+.pill > [aria-hidden="true"] { display: inline-block; transition: transform 0.4s var(--ease-out); }
+.pill:hover > [aria-hidden="true"] { transform: translateX(0.25rem); }
+.pill:active, .ex-seg button:active, .ex-toggle:active, .cap-tab:active { scale: 0.97; }
+.copy.is-done { background: var(--vermilion); color: var(--ink); border-color: var(--vermilion); }
+.foot a[href="#top"] { display: inline-block; transition: translate 0.4s var(--ease-out), color 0.3s; }
+.foot a[href="#top"]:hover { translate: 0 -0.25rem; color: var(--vermilion); }
+@media (prefers-reduced-motion: reduce) { .pill > [aria-hidden="true"], .foot a[href="#top"] { transition: none; } }
+
+/* Bar: a dashboard. Name, what this is, the chapter in view (number / total, name), a call, scroll percentage and
+   the menu; a ruler of ticks along the bottom fills with the page's progress (progress.ts sets --p). */
+.bar {
+  position: fixed; inset: 0 0 auto 0; z-index: 50;
+  height: var(--bar);
+  display: flex; align-items: center; gap: clamp(0.75rem, 2vw, 1.75rem);
+  padding-inline: var(--gutter);
+  background: var(--char); color: var(--paper);
+  transition: background-color 0.3s, color 0.3s;
+}
+html[data-top="light"] .bar { background: var(--paper); color: var(--ink); }
+html[data-top="light"] .bar :focus-visible { outline-color: var(--ink); }
+html.menu-open .bar { background: var(--char); color: var(--paper); }
+.bar-mark { font: 800 1.6rem/1 var(--font-cond); text-transform: uppercase; letter-spacing: 0; display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
+.bar-dot { width: 0.45rem; height: 0.45rem; background: var(--vermilion); }
+.bar-sub { display: none; font-size: 0.5625rem; line-height: 1.35; color: var(--concrete); border-left: 1px solid currentColor; padding-left: 0.9rem; }
+.bar-sub span { display: block; }
+.bar-ch { display: flex; align-items: baseline; gap: 0.5rem; margin-inline: auto; white-space: nowrap; }
+.bar-n { font: 600 1.9rem/1 var(--font-cond); color: var(--vermilion); }
+.bar-of { font-size: 0.625rem; color: var(--concrete); }
+.bar-label { font: 800 1.6rem/1 var(--font-cond); text-transform: uppercase; padding-left: 0.75rem; border-left: 1px solid var(--line-d); }
+.bar-cta { display: none; }
+.bar-pct { display: none; font-size: 0.8125rem; }
+.menu-btn { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid currentColor; flex: none; }
+.menu-btn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.menu-btn::before, .menu-btn::after { content: ""; grid-area: 1 / 1; width: 18px; height: 2px; background: currentColor; transition: transform 0.35s var(--ease-out); }
+.menu-btn::before { transform: translateY(-4px); } .menu-btn::after { transform: translateY(4px); }
+.menu-btn[aria-expanded="true"]::before { transform: rotate(45deg); } .menu-btn[aria-expanded="true"]::after { transform: rotate(-45deg); }
+.bar-ruler {
+  position: absolute; left: 0; right: 0; bottom: -10px; height: 10px; pointer-events: none;
+  background: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 80px) 0 0 / 100% 10px no-repeat,
+    repeating-linear-gradient(90deg, rgba(238, 237, 232, 0.4) 0 1px, transparent 1px 8px) 0 0 / 100% 5px no-repeat;
+}
+.bar-ruler::before { content: ""; position: absolute; left: 0; top: 0; height: 5px; width: 100%; background: var(--vermilion); transform: scaleX(var(--p, 0)); transform-origin: 0 50%; }
+html[data-top="light"] .bar-ruler { background-image: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 80px), repeating-linear-gradient(90deg, rgba(18, 18, 18, 0.35) 0 1px, transparent 1px 8px); }
+@media (min-width: 768px) {
+  .bar-sub, .bar-pct { display: block; }
+  .bar-cta { display: inline-block; font-size: 0.6875rem; }
+  .bar-cta:hover { color: var(--vermilion); }
+}
+@media (max-width: 520px) { .bar-label { display: none; } }
+
+/* Menu: a full-screen sheet on every size, chapters in the display face. */
+.menu {
+  position: fixed; inset: 0; z-index: 40;
+  background: var(--char); color: var(--paper);
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding: calc(var(--bar) + 2.5rem) var(--gutter) 2rem;
+}
+.menu[hidden] { display: none; }
+.menu ol { display: grid; gap: 0; }
+.menu a { display: flex; gap: 1rem; align-items: baseline; font: 800 clamp(3rem, 9vw, 7.5rem)/0.92 var(--font-cond); text-transform: uppercase; border-bottom: 1px solid var(--line-d); padding-block: 0.15em; transition: color 0.3s, padding 0.4s var(--ease-out); }
+.menu a:hover { color: var(--vermilion); padding-left: 0.2em; }
+.menu a .mono { color: var(--vermilion); font-size: 0.75rem; }
+.menu-foot { color: var(--concrete); }
+@media (prefers-reduced-motion: no-preference) {
+  .menu:not([hidden]) li, .menu:not([hidden]) .menu-foot { animation: menu-in 0.7s var(--ease-out) both; }
+  .menu li:nth-child(2) { animation-delay: 0.04s; }
+  .menu li:nth-child(3) { animation-delay: 0.08s; }
+  .menu li:nth-child(4) { animation-delay: 0.12s; }
+  .menu li:nth-child(5) { animation-delay: 0.16s; }
+  .menu li:nth-child(6) { animation-delay: 0.2s; }
+  .menu .menu-foot { animation-delay: 0.28s; }
+}
+@keyframes menu-in { from { opacity: 0; transform: translateY(40%); } }
+html.menu-open { overflow: hidden; }
+
+/* Contextual label: follows the pointer over project exhibits. The native cursor stays. */
+.cursor-label {
+  position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none;
+  padding: 0.5rem 0.85rem; border-radius: 999px; background: var(--vermilion); color: var(--ink);
+  font-size: 0.6875rem; opacity: 0; scale: 0.6; transition: opacity 0.25s, scale 0.35s var(--ease-out);
+}
+.cursor-label.is-on { opacity: 1; scale: 1; }
+
+/* Case-study transitions: cross-document view transitions (progressive enhancement). */
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.45s; }
+.vt-title-1 { view-transition-name: title-1; } .vt-plate-1 { view-transition-name: plate-1; }
+.vt-title-2 { view-transition-name: title-2; } .vt-plate-2 { view-transition-name: plate-2; }
+.vt-title-3 { view-transition-name: title-3; } .vt-plate-3 { view-transition-name: plate-3; }
+.vt-title-4 { view-transition-name: title-4; } .vt-plate-4 { view-transition-name: plate-4; }
+.vt-title-5 { view-transition-name: title-5; } .vt-plate-5 { view-transition-name: plate-5; }
+
+/* 404 */
+.not-found { min-height: 100svh; display: grid; place-content: center; padding: var(--gutter); gap: 1.5rem; }
+.not-found h1 { font-size: var(--t-h2); font-weight: 800; letter-spacing: -0.045em; line-height: 0.9; text-transform: uppercase; }
+
+/* SplitText line masks: room for italic overhang and descenders. */
+.tl-mask { padding: 0 0.14em 0.08em 0; margin: 0 -0.14em -0.08em 0; }
+
+/* Dotted photos (src/dots.ts): a canvas laid exactly over its photo. */
+.dots { position: absolute; pointer-events: none; }

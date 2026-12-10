@@ -1,0 +1,10 @@
+---
+import Base from "@/layouts/Base.astro";
+import siteJson from "../../../content/site.json";
+
+export function getStaticPaths() {
+  return siteJson.projects.map(p => ({ params: { slug: p.slug } }));
+}
+const { slug } = Astro.params;
+---
+<Base slug={slug} />

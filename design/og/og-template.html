@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<!-- One template for every Open Graph card. Open as og-template.html#<slug> (or #home); render-og.sh screenshots each at 1200×630.
+     Copy is taken from the site.json table in docs/designs/tolerance_portfolio.md; keep the two in step. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62.5..125,100..900&family=IBM+Plex+Mono:wght@400;500&display=block">
+<style>
+  :root {
+    --graphite-950: #121110; --graphite-800: #2A2826;
+    --bone-100: #EDE8DF; --bone-400: #A9A398; --signal-500: #FF5A1F;
+    --mono: "IBM Plex Mono", monospace;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; background: var(--graphite-950); }
+  body { font-family: "Archivo", sans-serif; color: var(--bone-100); position: relative; }
+
+  /* drawing frame with crop marks */
+  .frame { position: absolute; inset: 28px; border: 1px solid var(--graphite-800); }
+  .mark { position: absolute; width: 22px; height: 22px; border-color: var(--bone-400); border-style: solid; border-width: 0; }
+  .mark.tl { top: -1px; left: -1px; border-top-width: 2px; border-left-width: 2px; }
+  .mark.tr { top: -1px; right: -1px; border-top-width: 2px; border-right-width: 2px; }
+  .mark.bl { bottom: -1px; left: -1px; border-bottom-width: 2px; border-left-width: 2px; }
+  .mark.br { bottom: -1px; right: -1px; border-bottom-width: 2px; border-right-width: 2px; }
+
+  .card { position: absolute; inset: 64px 72px 56px; display: flex; flex-direction: column; }
+  .meta { display: flex; justify-content: space-between; font: 500 17px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--bone-400); }
+
+  /* the light: lit band across the heading, same idea as the site's --light-x sweep */
+  .title { margin-top: 46px; font-variation-settings: "wdth" 125; font-weight: 700; font-size: 100px; line-height: 1.1; padding-bottom: .06em; letter-spacing: -.01em;
+           background: linear-gradient(100deg, var(--bone-400) 0%, var(--bone-100) 28%, #fff 40%, var(--bone-100) 52%, var(--bone-400) 85%);
+           -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .home .title { font-size: 132px; margin-top: 40px; }
+  .kicker { margin-top: 22px; font-size: 36px; font-weight: 400; color: var(--bone-100); }
+  .sub { margin-top: 10px; font-size: 26px; font-weight: 400; color: var(--bone-400); }
+
+  .pipe { margin-top: auto; }
+  .callouts, .parts { display: flex; gap: 22px; }
+  .callouts { height: 46px; }
+  .callouts > div { flex: 1; position: relative; }
+  .rule { position: absolute; left: 0; bottom: 8px; white-space: nowrap; font: 500 15px/1 var(--mono); letter-spacing: .02em; color: var(--signal-500); }
+  .rule::after { content: ""; position: absolute; left: 14px; bottom: -9px; width: 1px; height: 8px; background: var(--signal-500); }
+  .part { flex: 1; position: relative; height: 62px; display: flex; align-items: center; padding: 0 14px;
+          border: 1px solid var(--bone-100); font: 500 15px/1.15 var(--mono); color: var(--bone-100); }
+  .part::before { content: attr(data-n); position: absolute; top: 6px; right: 8px; font-size: 11px; color: var(--bone-400); }
+  .part + .part::after { content: ""; position: absolute; left: -23px; top: 50%; width: 22px; height: 1px; background: var(--bone-400); }
+  .part.gate { border: 2px solid var(--signal-500); color: var(--signal-500); }
+  .part.dark { border-color: var(--graphite-800); color: var(--bone-400); }
+  .foot { margin-top: 20px; display: flex; justify-content: space-between; font: 400 15px/1 var(--mono); color: var(--bone-400); letter-spacing: .04em; }
+</style>
+</head>
+<body>
+<div class="frame"><i class="mark tl"></i><i class="mark tr"></i><i class="mark bl"></i><i class="mark br"></i></div>
+<div class="card" id="card"></div>
+<script>
+  const SITE = "tharunblportfolio.netlify.app";
+  const cards = {
+    home: { meta: ["Tharun B.L / Portfolio", "4 projects"], title: "THARUN B.L",
+            kicker: "Frontend Developer × AI Builder", sub: "Understand the problem. Then make it simple.",
+            stages: ["HH Goa 2026", "Musify", "Voice RAG", "Financial Agent"], path: "" },
+    "hh-goa-2026": { n: 1, context: "HH Goa 2026", title: "HH Goa 2026", kicker: "Identity, built for the community.",
+            stages: ["Upload", "Format", "Profile frame", "Builder ID", "Result"] },
+    musify: { n: 2, context: "Full-stack web app", title: "Musify", kicker: "Music that learns your taste.",
+            stages: ["Listen", "Rate", "Learn", "Store", "Serve"] },
+    "voice-rag": { n: 3, context: "AI / Voice", title: "Voice RAG", kicker: "Ask it anything, out loud.",
+            stages: ["Speak", "Retrieve", "Rerank", "Pre-guard", "Generate", "Verify · speak"],
+            gate: 3, rule: "Weak match: decline, no model call" },
+    "financial-agent": { n: 4, context: "HackerRank Orchestrate", title: "Financial Agent", kicker: "Buy or wait?",
+            stages: ["Evidence", "Agent loop", "Safety check", "Ranker", "Answer"],
+            gate: 2, rule: "check_plan_safety → 90-day simulator" },
+  };
+  const slug = location.hash.slice(1) || "home";
+  const c = cards[slug];
+  const esc = s => s.replace(/[&<>]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[ch]);
+  const meta = c.meta || ["Tharun B.L / Work " + String(c.n).padStart(2, "0") + " — 04", c.context];
+  const path = c.path ?? "/work/" + slug + "/";
+  const hasGate = c.gate !== undefined;
+  // Parts after a gate stay unlit: the light holds on the check.
+  const parts = c.stages.map((s, i) =>
+    `<div class="part${i === c.gate ? " gate" : hasGate && i > c.gate ? " dark" : ""}" data-n="${String(i + 1).padStart(2, "0")}">${esc(s)}</div>`).join("");
+  const callouts = c.stages.map((_, i) => `<div>${i === c.gate ? `<span class="rule">${esc(c.rule)}</span>` : ""}</div>`).join("");
+  document.body.classList.toggle("home", slug === "home");
+  document.getElementById("card").innerHTML = `
+    <div class="meta"><span>${esc(meta[0])}</span><span>${esc(meta[1])}</span></div>
+    <h1 class="title">${esc(c.title)}</h1>
+    <p class="kicker">${esc(c.kicker)}</p>
+    ${c.sub ? `<p class="sub">${esc(c.sub)}</p>` : ""}
+    <div class="pipe"><div class="callouts">${callouts}</div><div class="parts">${parts}</div></div>
+    <div class="foot"><span>${SITE}${path}</span><span>${hasGate ? "Gate at stage " + String(c.gate + 1).padStart(2, "0") : ""}</span></div>`;
+</script>
+</body>
+</html>

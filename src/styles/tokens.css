@@ -1,0 +1,89 @@
+/* THE MOTION LAB — tokens. Fonts are self-hosted; licences in LICENSES/ and README. */
+@font-face {
+  font-family: "Satoshi";
+  src: url("/fonts/satoshi-var.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/fonts/instrument-serif-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/fonts/instrument-serif-400-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("/fonts/barlow-condensed-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("/fonts/barlow-condensed-800.woff2") format("woff2");
+  font-weight: 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Plex Mono";
+  src: url("/fonts/plex-mono-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Plex Mono";
+  src: url("/fonts/plex-mono-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+
+:root {
+  /* Poster palette (after tovmach.com): near-black, paper, signal orange. Dark is the default environment.
+     On char: paper text, concrete for secondary, vermilion text allowed. On paper: ink and ink-soft for text;
+     vermilion is graphic only there, or --vermilion-deep for large type (3.5:1). */
+  --char: #0D0D0D;
+  --ink: #121212;
+  --graphite: #1C1D1B;
+  --ember: #1A110E;
+  --paper: #EEEDE8;
+  --stone: #C5C0B5;
+  --silver: #C9C6BE;
+  --concrete: #99988F;
+  --ink-soft: #55544E;
+  --vermilion: #FF4F1F;
+  --vermilion-deep: #D9431F;
+  --line-d: rgba(234, 231, 223, 0.14);
+  --line-l: rgba(23, 24, 23, 0.18);
+
+  --font-display: "Satoshi", "Helvetica Neue", Arial, sans-serif;
+  --font-cond: "Barlow Condensed", "Arial Narrow", Impact, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-mono: "Plex Mono", ui-monospace, monospace;
+
+  /* Type scale */
+  --t-meta: 0.75rem;
+  --t-small: 0.875rem;
+  --t-body: clamp(1rem, 0.94rem + 0.25vw, 1.1875rem);
+  --t-lede: clamp(1.25rem, 1.05rem + 0.9vw, 1.875rem);
+  --t-h3: clamp(1.5rem, 1.1rem + 1.6vw, 2.5rem);
+  --t-h2: clamp(2.9rem, 1.2rem + 7vw, 9.5rem);
+  --t-display: clamp(3.4rem, 9.4vw, 14rem);
+  --t-mega: clamp(4rem, 1rem + 15vw, 17rem);
+
+  /* Grid: 4 / 8 / 12 columns */
+  --cols: 4;
+  --gutter: clamp(1.25rem, 3.2vw, 3rem);
+  --col-gap: clamp(0.75rem, 1.6vw, 1.5rem);
+  --section: clamp(6rem, 12vw, 11rem);
+  --bar: 4.25rem;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (min-width: 768px) { :root { --cols: 8; } }
+@media (min-width: 1024px) { :root { --cols: 12; } }

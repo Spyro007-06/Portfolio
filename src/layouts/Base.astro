@@ -1,0 +1,49 @@
+---
+import { existsSync } from "node:fs";
+import siteJson from "../../content/site.json";
+import { SiteSchema } from "@/content/schema";
+import { headFor } from "@/routes";
+import App from "@/components/App";
+import CaseStudy from "@/components/CaseStudy";
+import "@/styles/tokens.css";
+import "@/styles/base.css";
+import "@/styles/chapters.css";
+import "@/styles/room.css";
+import "@/styles/work.css";
+import "@/styles/poster.css";
+
+interface Props { slug?: string }
+const { slug } = Astro.props;
+const site = SiteSchema.parse(siteJson);
+const head = headFor(Astro.url.pathname, site);
+const hasResume = existsSync("public" + site.person.links.resume); // no dead résumé link before the PDF exists
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{head.title}</title>
+    <meta name="description" content={head.description} />
+    <link rel="canonical" href={head.url} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#111211" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={head.title} />
+    <meta property="og:description" content={head.description} />
+    <meta property="og:url" content={head.url} />
+    <meta property="og:image" content={head.image} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={head.title} />
+    <meta name="twitter:description" content={head.description} />
+    <meta name="twitter:image" content={head.image} />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/satoshi-var.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/instrument-serif-400-italic.woff2" crossorigin />
+  </head>
+  <body class={slug ? "is-case" : "is-home"}>
+    {slug ? <CaseStudy site={site} slug={slug} hasResume={hasResume} /> : <App site={site} hasResume={hasResume} />}
+    <script>import "@/entry-client";</script>
+  </body>
+</html>

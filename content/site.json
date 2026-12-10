@@ -1,0 +1,498 @@
+{
+  "person": {
+    "name": "Tharun B.L",
+    "roleLine": "Frontend Developer × AI Builder",
+    "tagline": "Understand the problem. Then make it simple.",
+    "location": "Coimbatore, India",
+    "availability": "Available for opportunities",
+    "now": "Frontend Developer, AHAL AI",
+    "email": "b.l.tharun1465@gmail.com",
+    "links": {
+      "github": "https://github.com/Spyro007-06",
+      "linkedin": "https://www.linkedin.com/in/tharun-b-l-143655398/",
+      "resume": "/resume.pdf"
+    },
+    "intro": "A frontend developer and Artificial Intelligence and Data Science student, building modern digital experiences where frontend engineering, AI and product design meet.",
+    "about": [
+      "I like taking complicated ideas and turning them into interfaces that feel simple, fast and intuitive. The problems I enjoy most have a real person on the other end."
+    ]
+  },
+  "projects": [
+    {
+      "slug": "hh-goa-2026",
+      "title": "HH Goa 2026",
+      "kicker": "Identity, built for the community.",
+      "year": 2026,
+      "context": "HH Goa 2026",
+      "role": "Design and build (owner to confirm)",
+      "problem": "An on-brand profile frame or ID card normally takes a design tool and a template file — and phone photos often arrive as HEIC, which many web tools can’t read. This puts the whole job in one browser tab.",
+      "approach": "The work happens on the client. Photos are converted and compressed in the browser, the card is composed as live React, and html-to-image exports that same DOM — so what you preview is exactly what you download.",
+      "stack": [
+        "Next.js",
+        "React",
+        "TypeScript",
+        "Zustand",
+        "Zod",
+        "html-to-image",
+        "Vercel Blob"
+      ],
+      "figures": [
+        {
+          "value": "6",
+          "label": "templates, each with a profile frame and a front and back Builder ID card"
+        },
+        {
+          "value": "5",
+          "label": "steps: upload, format, profile frame, Builder ID, result"
+        }
+      ],
+      "pipeline": [
+        {
+          "id": "upload",
+          "label": "Upload",
+          "detail": ""
+        },
+        {
+          "id": "format",
+          "label": "Format",
+          "detail": ""
+        },
+        {
+          "id": "profile-frame",
+          "label": "Profile frame",
+          "detail": ""
+        },
+        {
+          "id": "builder-id",
+          "label": "Builder ID",
+          "detail": ""
+        },
+        {
+          "id": "result",
+          "label": "Result",
+          "detail": ""
+        }
+      ],
+      "links": {
+        "code": "https://github.com/Spyro007-06/HH_Goa_Task_1"
+      },
+      "share": {
+        "ogTitle": "HH Goa 2026 — Tharun B.L",
+        "ogDescription": "A photo-to-design web experience for creating personalised HH Goa 2026 profile frames and Builder ID cards."
+      }
+    },
+    {
+      "slug": "musify",
+      "title": "Musify",
+      "kicker": "Music that learns your taste.",
+      "year": 2026,
+      "context": "Full-stack web app",
+      "role": "Built end to end",
+      "problem": "Rule-based recommendations treat two people with the same favourite genre as the same listener. Musify needed recommendations that learn from what each person actually does — and that still work for someone who signed up five minutes ago.",
+      "approach": "Listening behaviour becomes an implicit rating. Item-based collaborative filtering learns from listeners whose taste overlaps, a content-based score from genre and artist affinity covers new listeners, and the two are blended by how much history each person has.",
+      "stack": [
+        "Next.js",
+        "React",
+        "TypeScript",
+        "Tailwind CSS",
+        "TanStack Query",
+        "Zustand",
+        "Express",
+        "Prisma",
+        "PostgreSQL",
+        "Gemini"
+      ],
+      "figures": [
+        {
+          "value": "60",
+          "label": "top tracks stored per listener"
+        },
+        {
+          "value": "6 h",
+          "label": "between score recomputes"
+        },
+        {
+          "value": "−1…1",
+          "label": "one implicit rating per track"
+        }
+      ],
+      "pipeline": [
+        {
+          "id": "listen",
+          "label": "Listen",
+          "detail": "Plays, skips, replays, likes"
+        },
+        {
+          "id": "rate",
+          "label": "Rate",
+          "detail": "One implicit score per track, −1…1"
+        },
+        {
+          "id": "learn",
+          "label": "Learn",
+          "detail": "Collaborative + content-based, blended"
+        },
+        {
+          "id": "store",
+          "label": "Store",
+          "detail": "Top 60 per listener, every 6 h"
+        },
+        {
+          "id": "serve",
+          "label": "Serve",
+          "detail": "Home and discovery, nudged live"
+        }
+      ],
+      "links": {
+        "code": "https://github.com/Spyro007-06/musify",
+        "live": "https://musify-adv.vercel.app",
+        "note": "The live app asks you to sign in."
+      },
+      "share": {
+        "ogTitle": "Musify — Tharun B.L",
+        "ogDescription": "A full-stack music streaming app whose recommendations learn from what each listener actually does."
+      },
+      "media": {
+        "still": "/media/musify-desktop.webp",
+        "small": "/media/musify-desktop-800.webp",
+        "phone": "/media/musify-phone.webp",
+        "alt": "Musify sign-in screen: a dark green gradient, the musify wordmark and a Welcome back form.",
+        "source": "musify-adv.vercel.app, captured December 2026"
+      }
+    },
+    {
+      "slug": "voice-rag",
+      "title": "Voice RAG",
+      "kicker": "Ask it anything, out loud.",
+      "year": 2026,
+      "context": "AI / Voice",
+      "role": "Design and build (owner to confirm)",
+      "problem": "Searching a knowledge base usually means typing, in English, and trusting whatever comes back. This one had to take spoken questions in five languages — English, Hindi, Tamil, Telugu and Malayalam — and say so when its sources don’t cover a question, instead of guessing.",
+      "approach": "Hybrid retrieval with a guard on each side of the model. Qdrant vector search and a BM25 index are fused with reciprocal-rank fusion and reranked by a multilingual cross-encoder. A relevance pre-guard declines weak matches without calling Gemini at all, and a post-guard checks that the answer’s citations hold.",
+      "stack": [
+        "Python",
+        "FastAPI",
+        "Qdrant",
+        "BM25",
+        "Sentence-Transformers",
+        "Gemini",
+        "Sarvam AI speech",
+        "Docker"
+      ],
+      "figures": [
+        {
+          "value": "5",
+          "label": "spoken languages"
+        },
+        {
+          "value": "k = 60",
+          "label": "reciprocal-rank fusion"
+        },
+        {
+          "value": "384",
+          "label": "embedding dimensions"
+        }
+      ],
+      "pipeline": [
+        {
+          "id": "speak",
+          "label": "Speak",
+          "detail": "Five languages · Saarika v2.5"
+        },
+        {
+          "id": "retrieve",
+          "label": "Retrieve",
+          "detail": "Qdrant + BM25, fused by RRF"
+        },
+        {
+          "id": "rerank",
+          "label": "Rerank",
+          "detail": "Multilingual cross-encoder"
+        },
+        {
+          "id": "pre-guard",
+          "label": "Pre-guard",
+          "detail": "Weak match: decline, no model call"
+        },
+        {
+          "id": "generate",
+          "label": "Generate",
+          "detail": "Gemini 2.5 Flash, streamed"
+        },
+        {
+          "id": "verify-speak",
+          "label": "Verify · speak",
+          "detail": "Citation check · Bulbul v2"
+        }
+      ],
+      "gate": {
+        "stage": 3,
+        "label": "Pre-guard",
+        "rule": "Weak match: decline, no model call"
+      },
+      "links": {
+        "code": "https://github.com/Spyro007-06/Voice-enabled-RAG"
+      },
+      "share": {
+        "ogTitle": "Voice RAG — Tharun B.L",
+        "ogDescription": "Spoken question answering over a knowledge base in five languages, which declines when its sources don’t cover the question."
+      },
+      "exhibit": {
+        "kind": "languages",
+        "source": "Supported languages, from the project README",
+        "items": [
+          {
+            "language": "English",
+            "code": "en",
+            "script": "Latin",
+            "native": "English",
+            "query": "What is a computer?"
+          },
+          {
+            "language": "Hindi",
+            "code": "hi",
+            "script": "Devanagari",
+            "native": "हिन्दी",
+            "query": "कंप्यूटर क्या है?"
+          },
+          {
+            "language": "Tamil",
+            "code": "ta",
+            "script": "Tamil",
+            "native": "தமிழ்",
+            "query": "கணினி என்றால் என்ன?"
+          },
+          {
+            "language": "Telugu",
+            "code": "te",
+            "script": "Telugu",
+            "native": "తెలుగు",
+            "query": "కంప్యూటర్ అంటే ఏమిటి?"
+          },
+          {
+            "language": "Malayalam",
+            "code": "ml",
+            "script": "Malayalam",
+            "native": "മലയാളം",
+            "query": "കമ്പ്യൂട്ടർ എന്താണ്?"
+          }
+        ]
+      }
+    },
+    {
+      "slug": "financial-agent",
+      "title": "Financial Agent",
+      "kicker": "Buy or wait?",
+      "year": 2026,
+      "context": "HackerRank Orchestrate, September edition",
+      "role": "Design and build (owner to confirm)",
+      "problem": "A balance on its own can’t answer the question, and the records that can are messy: entries that contradict each other, amounts in different currencies, payments that only exist inside a screenshot. A wrong “yes” costs real money.",
+      "approach": "Deterministic core, agentic surface. Plain Python does everything that has to be exact — currency conversion, resolving conflicting records, a 90-day balance simulation and ranking the plans. A Gemini tool-use loop does what needs judgement: gathering evidence, reading ambiguous messages and images, and proposing candidate plans.",
+      "stack": [
+        "Python",
+        "Gemini API",
+        "Function calling",
+        "JSON Schema"
+      ],
+      "figures": [
+        {
+          "value": "90-day",
+          "label": "balance simulation behind every “safe”"
+        },
+        {
+          "value": "6-step",
+          "label": "deterministic tie-break between plans"
+        }
+      ],
+      "pipeline": [
+        {
+          "id": "evidence",
+          "label": "Evidence",
+          "detail": "Records, messages, images"
+        },
+        {
+          "id": "agent-loop",
+          "label": "Agent loop",
+          "detail": "Gemini reads, extracts, proposes plans"
+        },
+        {
+          "id": "safety-check",
+          "label": "Safety check",
+          "detail": "check_plan_safety → 90-day simulator"
+        },
+        {
+          "id": "ranker",
+          "label": "Ranker",
+          "detail": "Six-step deterministic tie-break"
+        },
+        {
+          "id": "answer",
+          "label": "Answer",
+          "detail": "Schema-validated recommendation"
+        }
+      ],
+      "gate": {
+        "stage": 2,
+        "label": "Safety check",
+        "rule": "check_plan_safety → 90-day simulator"
+      },
+      "links": {
+        "code": "https://github.com/Spyro007-06/HackerRank-1"
+      },
+      "share": {
+        "ogTitle": "Financial Agent — Tharun B.L",
+        "ogDescription": "An AI agent that answers “Can I afford this?” — and never calls a plan safe until a 90-day simulation says so."
+      },
+      "exhibit": {
+        "kind": "tree",
+        "source": "Repository layout, from the project README",
+        "lines": [
+          {
+            "path": "agent/config.py",
+            "note": "secrets + paths (never resolved from cwd) + fixed seed"
+          },
+          {
+            "path": "agent/checkpoint.py",
+            "note": "per-row checkpoint/resume for the batch loop"
+          },
+          {
+            "path": "agent/loop.py",
+            "note": "the named, step-capped agent loop"
+          },
+          {
+            "path": "agent/tools.py",
+            "note": "tool definitions exposed to the model"
+          },
+          {
+            "path": "agent/prompts.py",
+            "note": "prompt templates (never inline f-strings)"
+          },
+          {
+            "path": "agent/forecast.py",
+            "note": "deterministic conflict resolution, 90-day simulator, plan ranker"
+          },
+          {
+            "path": "agent/validation.py",
+            "note": "output schema validation before a row reaches output.csv"
+          }
+        ]
+      }
+    }
+  ],
+  "alsoBuilt": [
+    {
+      "name": "Bhoomi",
+      "role": "Flutter app, Smart India Hackathon",
+      "oneLine": "Built the Flutter farmer app in a six-person team"
+    }
+  ],
+  "credits": {
+    "lines": [
+      "Directed and engineered by Tharun B.L",
+      "I build systems that know their tolerance: when to act, and when to decline."
+    ]
+  },
+  "capabilities": [
+    {
+      "title": "Frontend Engineering",
+      "line": "Typed, component-driven interfaces, shipped in production at AHAL AI.",
+      "tech": [
+        "React",
+        "Next.js",
+        "TypeScript",
+        "Tailwind CSS",
+        "shadcn/ui",
+        "Zustand",
+        "TanStack Query"
+      ]
+    },
+    {
+      "title": "Interaction Design",
+      "line": "Multi-step flows with a live preview at every step, as in the HH Goa 2026 tools.",
+      "tech": [
+        "UI / UX",
+        "Multi-step flows",
+        "Live preview",
+        "Semantic, accessible markup"
+      ]
+    },
+    {
+      "title": "Motion Development",
+      "line": "Animation that supports the interface, not just decorates it. This site runs on GSAP and ScrollTrigger.",
+      "tech": [
+        "Motion for React",
+        "GSAP",
+        "ScrollTrigger",
+        "CSS animation"
+      ]
+    },
+    {
+      "title": "Creative Development",
+      "line": "Live DOM composed and exported as finished artwork, in the browser.",
+      "tech": [
+        "html-to-image",
+        "SVG",
+        "In-browser HEIC conversion",
+        "Client-side compression"
+      ]
+    },
+    {
+      "title": "Performance Engineering",
+      "line": "Work moved to where it is cheapest, and answers streamed as they form.",
+      "tech": [
+        "Vite",
+        "Astro",
+        "Server-sent events",
+        "Bundle budgets"
+      ]
+    }
+  ],
+  "journey": [
+    {
+      "period": "2025 — Present",
+      "title": "Artificial Intelligence and Data Science",
+      "place": "Sri Shakthi Institute of Engineering and Technology",
+      "line": "In the second year of the degree, building AI-powered applications and web experiences alongside it."
+    },
+    {
+      "period": "2026 — Present",
+      "title": "Frontend Developer",
+      "place": "AHAL AI",
+      "line": "Frontend experiences for an AI-powered platform focused on understanding projects, codebases, documentation and technical context."
+    },
+    {
+      "period": "2026",
+      "title": "Hackathons and builds",
+      "place": "Smart India Hackathon · HackerRank Orchestrate · HH Goa 2026",
+      "line": "Bhoomi, a Flutter farmer app built in a six-person team for Smart India Hackathon; the AI Financial Agent for HackerRank Orchestrate’s September edition; and the HH Goa 2026 tools."
+    },
+    {
+      "period": "Next",
+      "title": "Full-stack developer",
+      "place": "The next chapter",
+      "line": "Aspiring to build meaningful, scalable products — end to end."
+    }
+  ],
+  "principles": [
+    {
+      "title": "Design with intention",
+      "line": "Understand the problem before deciding what technology to use."
+    },
+    {
+      "title": "Engineer with precision",
+      "line": "Let deterministic code check what a model proposes."
+    },
+    {
+      "title": "Build for performance",
+      "line": "Move work to where it is cheapest, and stream answers as they form."
+    },
+    {
+      "title": "Make interaction meaningful",
+      "line": "Good products hide complexity instead of making users deal with it."
+    },
+    {
+      "title": "Pay attention to the details",
+      "line": "Turn ideas into working products, then improve them through iteration."
+    }
+  ]
+}
