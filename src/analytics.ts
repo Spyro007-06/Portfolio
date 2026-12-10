@@ -1,5 +1,6 @@
 // GoatCounter, cookie-free. Set PUBLIC_GOATCOUNTER to the site code at build time
-// (and the same code in netlify.toml's CSP). Unset: nothing is loaded or sent.
+// and add https://gc.zgo.at to script-src, https://CODE.goatcounter.com to connect-src and img-src in netlify.toml's
+// CSP. Unset (as now): nothing is loaded or sent.
 const CODE: string = import.meta.env.PUBLIC_GOATCOUNTER ?? "";
 
 interface GoatCounter { count(vars: { path: string; event?: boolean }): void }

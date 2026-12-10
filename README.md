@@ -37,7 +37,7 @@ All copy lives in `content/site.json`, validated by `src/content/schema.ts`; an 
 
 - [ ] Approve `content/site.json`; the three roles marked "(owner to confirm)" need real wording.
 - [ ] Add `public/resume.pdf`; the Résumé link appears in Contact once the file exists.
-- [ ] Create the GoatCounter site; put its code in Netlify's `PUBLIC_GOATCOUNTER` env var and replace `REPLACE_GC_CODE` in `netlify.toml`.
+- [ ] Create the GoatCounter site; put its code in Netlify's `PUBLIC_GOATCOUNTER` env var and add `https://gc.zgo.at` (script-src) and `https://CODE.goatcounter.com` (connect-src, img-src) to the CSP in `netlify.toml`.
 - [ ] List old-site paths with inbound links in `public/_redirects`.
 - [ ] HH Goa 2026 has no deployment or screenshots, so its exhibit is its five-step flow. Add real screens as `media: { still, small?, phone?, alt, source }` in `site.json` and it becomes a screens exhibit like Musify's.
 - [ ] The screen recording mentioned in the brief was never supplied; nothing on the site depends on it.

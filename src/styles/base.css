@@ -196,3 +196,6 @@ html.menu-open { overflow: hidden; }
 
 /* Dotted photos (src/dots.ts): a canvas laid exactly over its photo. */
 .dots { position: absolute; pointer-events: none; }
+
+/* Netlify injects a "Powered by Netlify" badge iframe; the CSP blocks its inline code, so keep it out of the layout. */
+#nl-badge-frame { display: none !important; }

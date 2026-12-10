@@ -1,4 +1,4 @@
-# Replace REPLACE_GC_CODE with the GoatCounter site code here and in the PUBLIC_GOATCOUNTER env var.
+# Analytics is off. To turn on GoatCounter: set PUBLIC_GOATCOUNTER, and add its hosts to the CSP below (see src/analytics.ts).
 [build]
   command = "npm run build"
   publish = "dist"
@@ -20,6 +20,6 @@
 [[headers]]
   for = "/*"
   [headers.values]
-    Content-Security-Policy = "default-src 'self'; script-src 'self' https://gc.zgo.at; connect-src 'self' https://REPLACE_GC_CODE.goatcounter.com; img-src 'self' data: blob: https://REPLACE_GC_CODE.goatcounter.com; media-src 'self'; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self'; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
