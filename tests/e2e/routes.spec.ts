@@ -55,10 +55,21 @@ test("every internal link resolves; every external link is https", async ({ requ
   }
 });
 
+test("sitemap lists every page and each page carries JSON-LD", async ({ request }) => {
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  expect(sitemap.match(/<loc>/g)).toHaveLength(ROUTES.length);
+  for (const route of ROUTES) {
+    expect(sitemap).toContain(`.app${route}</loc>`);
+    const html = await (await request.get(route)).text();
+    const json = /<script type="application\/ld\+json">(.*?)<\/script>/s.exec(html);
+    expect(JSON.parse(json![1])["@context"]).toBe("https://schema.org");
+  }
+});
+
 test("built HTML has no inline scripts or styles (CSP)", async ({ request }) => {
   for (const route of ROUTES) {
     const html = await (await request.get(route)).text();
-    expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
+    expect(html).not.toMatch(/<script(?![^>]*\bsrc=)(?! type="application\/ld\+json">)[^>]*>/); // JSON-LD is data, not script
     expect(html).not.toMatch(/<style[\s>]/);
     expect(html).not.toMatch(/\sstyle="/);
   }
